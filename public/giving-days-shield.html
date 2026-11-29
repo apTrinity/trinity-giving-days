@@ -34,7 +34,7 @@ main { flex: 1 0 auto; display: flex; flex-direction: column; }   /* <main> sits
   <div class="sh-logo"><svg viewBox="-24 -38 480.5 250" role="img" aria-label="Trinity School Giving Days" id="sh-svg"><image href="/giving-days-logo-on-white.svg" x="0" y="0" width="432.48" height="230.64"/></svg></div>
   <p class="sh-line" id="sh-line" role="timer" aria-live="off"></p>
   <h1>Giving Days begin <em>{{STARTS_LABEL}}</em></h1>
-  <p class="sh-sub">Join the Trinity community in supporting the Trinity Fund. You can make your gift now.</p>
+  <p class="sh-sub">Thank you for considering a gift to the Trinity Fund. Your gift today will count toward our Giving Days challenge!</p>
   <button class="btn-give" id="hero-give" type="button">Make your gift →</button>
   <p class="sh-note">Questions? <a href="mailto:trinityfund@trinityschoolnyc.org" style="color:inherit">trinityfund@trinityschoolnyc.org</a></p>
 </section>
@@ -54,7 +54,7 @@ main { flex: 1 0 auto; display: flex; flex-direction: column; }   /* <main> sits
       setTimeout(function () { location.reload(); }, 1000 + Math.random() * 2000); return;
     }
     var sec = Math.floor(ms / 1000), m = Math.floor(sec / 60), D = Math.floor(m / 1440);
-    line.innerHTML = '<span class="lead">Starts in</span> ' + [pl(D, 'day'), pl(Math.floor(m % 1440 / 60), 'hour'), pl(m % 60, 'minute'), pl(sec % 60, 'second')].join('<i class="d"></i>');
+    line.innerHTML = '<span class="lead">Starts in</span> ' + (D > 0 ? [pl(D, 'day')] : []).concat([pl(Math.floor(m % 1440 / 60), 'hour'), pl(m % 60, 'minute'), pl(sec % 60, 'second')]).join('<i class="d"></i>');
     var left = Math.min(30, D + 1);   // the day in progress counts as a day still to come
     if (!filling) paint(left);
   }
