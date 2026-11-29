@@ -514,12 +514,12 @@ app.use(express.json());
 // logs as "[CSP]") but block nothing, so the gift form cannot break. Once a full test gift shows a clean log it can be enforced.
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://*.blackbaud.com https://*.blackbaudcdn.net https://www.google.com https://www.gstatic.com https://cdn.jsdelivr.net https://player.vimeo.com https://f.vimeocdn.com https://*.doublethedonation.com https://*.360matchpro.com",
-  "style-src 'self' 'unsafe-inline' https://*.blackbaud.com https://*.blackbaudcdn.net",
-  "font-src 'self' data:",
+  "script-src 'self' 'unsafe-inline' https://*.blackbaud.com https://*.blackbaudcdn.net https://www.google.com https://www.gstatic.com https://cdn.jsdelivr.net https://player.vimeo.com https://f.vimeocdn.com https://doublethedonation.com https://*.doublethedonation.com https://*.360matchpro.com",
+  "style-src 'self' 'unsafe-inline' https://*.blackbaud.com https://*.blackbaudcdn.net https://doublethedonation.com",
+  "font-src 'self' data: https://doublethedonation.com",
   "img-src 'self' data: https:",
   "frame-src 'self' https://*.blackbaud.com https://www.google.com https://player.vimeo.com https://*.doublethedonation.com https://*.360matchpro.com",
-  "connect-src 'self' https://*.blackbaud.com https://*.supabase.co https://*.doublethedonation.com https://*.360matchpro.com https://vimeo.com https://*.vimeo.com",
+  "connect-src 'self' https://*.blackbaud.com https://*.supabase.co https://doublethedonation.com https://*.doublethedonation.com https://*.360matchpro.com https://vimeo.com https://*.vimeo.com",
   "media-src 'self' https://*.vimeocdn.com",
   "object-src 'none'", "base-uri 'self'", "form-action 'self' https://*.blackbaud.com",
   'report-uri /api/csp-report',
