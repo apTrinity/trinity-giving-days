@@ -218,12 +218,16 @@ function renderStaff(g, donor) {
 }
 
 // ── Sending ──────────────────────────────────────────────────────────────────
+// Donors' addresses are masked in the logs (a***@gmail.com); staff and system mail show the real address (they are our own).
+const maskEmail = e => String(e).replace(/^(.).*(@.*)$/, '$1***$2');
+
 async function send(opts, label) {
   if (!resend) { console.warn(`[GD email] ${label}: RESEND_API_KEY is not set, nothing sent.`); return false; }
   try {
     const { error } = await resend.emails.send({ from: FROM, replyTo: REPLY_TO, ...opts });
     if (error) { console.error(`[GD email] ${label} failed:`, error); return false; }
-    console.log(`[GD email] ${label} sent to ${Array.isArray(opts.to) ? opts.to.join(', ') : opts.to}`);
+    const shown = Array.isArray(opts.to) ? opts.to : [opts.to];
+    console.log(`[GD email] ${label} sent to ${(String(label).startsWith('confirmation') ? shown.map(maskEmail) : shown).join(', ')}`);
     return true;
   } catch (err) { console.error(`[GD email] ${label} failed:`, err.message || err); return false; }
 }
