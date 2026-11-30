@@ -563,11 +563,31 @@ html, body { font-family: 'Open Sans', sans-serif; color: var(--ink); background
 .ab-num .faq-item summary .n { position: absolute; left: 0; top: 11px; font-family: 'Lora', serif; font-size: 26px; font-weight: 700; color: var(--trinity-yellow); -webkit-text-stroke: .6px var(--navy); }
 .ab-num .faq-body { padding-left: 58px; }
 .ab-num .faq-item:first-of-type { border-top: 1px solid var(--border); }
-.ways-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 32px; }
-.ways-tile { background: var(--navy); color: #fff; padding: 18px 18px 16px; border-top: 5px solid var(--trinity-yellow); }
-.ways-tile b { display: block; font-family: 'Lora', serif; font-size: 18px; font-weight: 600; margin-bottom: 6px; }
-.ways-tile span { font-size: 12.5px; line-height: 1.55; color: rgba(255,255,255,.78); }
-.ways-tile a { color: var(--trinity-yellow); }
+
+
+/* Ways to give: its own navy band below the FAQ */
+.wg { max-width: 1180px; margin: 0 auto; padding: 0 32px 56px; }
+.wg-panel { background: #fff; color: var(--ink); border: 1px solid var(--border); border-top: 5px solid var(--trinity-yellow); box-shadow: var(--shadow-card); padding: 34px 40px 22px; }
+.wg-head { text-align: center; margin-bottom: 22px; }
+.wg-title { font-family: 'Lora', serif; font-size: 30px; font-weight: 600; color: var(--ink); }
+.wg-title em { font-style: italic; color: var(--trinity-blue); }
+.wg-sub { font-size: 14px; color: var(--ink-muted); margin-top: 6px; }
+.wg-online { display: flex; align-items: center; justify-content: space-between; gap: 20px; background: var(--navy); color: #fff; padding: 18px 22px; margin-bottom: 22px; }
+.wg-online b { display: block; font-family: 'Lora', serif; font-size: 18px; font-weight: 600; margin-bottom: 3px; }
+.wg-online span { font-size: 13px; color: rgba(255,255,255,.8); }
+.wg-btn { background: var(--trinity-yellow); color: var(--navy); border: 0; font: 800 12px 'Open Sans', sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: 12px 22px; white-space: nowrap; cursor: pointer; }
+.wg-btn:hover { filter: brightness(1.08); }
+.wg-btn:focus-visible { outline: 3px solid var(--trinity-blue); outline-offset: 2px; }
+.wg-rows { border-top: 2px solid var(--navy); }
+.wg-row { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 28px; padding: 20px 0; border-bottom: 1px solid var(--border); align-items: start; }
+.wg-row:last-child { border-bottom: 0; }
+.wg-row h3 { font-family: 'Lora', serif; font-size: 20px; font-weight: 600; color: var(--navy); display: flex; gap: 12px; align-items: center; }
+.wg-row svg { width: 26px; height: 26px; flex: none; fill: none; stroke: var(--navy); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.wg-row p { font-size: 14.5px; line-height: 1.65; color: var(--ink-mid); max-width: 70ch; }
+.wg-row p b { color: var(--ink); }
+.wg-row p + p { margin-top: 6px; }
+.wg-row a { color: var(--trinity-blue); }
+.wg-note { font-size: 13px; color: var(--ink-muted); }
 
 /* C · Tabs */
 .ab-tabs { background: #fff; border: 1px solid var(--border); box-shadow: var(--shadow-card); }
@@ -602,7 +622,12 @@ html, body { font-family: 'Open Sans', sans-serif; color: var(--ink); background
   .ab-num .faq-item summary { padding-left: 44px; font-size: 14.5px; }
   .ab-num .faq-item summary .n { font-size: 21px; top: 12px; }
   .ab-num .faq-body { padding-left: 44px; }
-  .ways-tiles { grid-template-columns: 1fr; }
+  .wg { padding: 0 16px 40px; }
+  .wg-panel { padding: 24px 16px 12px; }
+  .wg-title { font-size: 24px; }
+  .wg-online { flex-direction: column; align-items: stretch; gap: 14px; }
+  .wg-row { grid-template-columns: 1fr; gap: 8px; padding: 16px 0; }
+  .wg-row h3 { font-size: 18px; }
   .kind { grid-template-columns: 1fr; gap: 4px; }
   .kind b { justify-self: start; }
   .ways-list li { grid-template-columns: 1fr; gap: 2px; }
@@ -800,14 +825,14 @@ html, body { font-family: 'Open Sans', sans-serif; color: var(--ink); background
 .gm-matchhead small { display: block; font-size: 12px; color: var(--ink-muted); margin-top: 1px; }
 .gm-matchbox .gm-check b { display: block; color: var(--ink); font-weight: 700; }
 .gm-matchbox .gm-check small { display: block; font-size: 12px; color: var(--ink-muted); margin-top: 1px; }
-.gm-waytabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.gm-waytabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .gm-waytab { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 10px 4px 9px; background: #fff; border: 1.5px solid var(--border); font-family: inherit; font-size: 12px; font-weight: 700; color: var(--ink); cursor: pointer; text-align: center; line-height: 1.25; }
 .gm-waytab:hover { border-color: var(--navy); }
 .gm-waytab[aria-expanded="true"] { border-color: var(--navy); background: var(--navy-10); color: var(--navy); }
 .gm-waytab svg { width: 20px; height: 20px; fill: none; stroke: var(--navy); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .gm-waydetail { font-size: 12.5px; color: var(--ink-mid); line-height: 1.55; background: var(--cream); border: 1px solid var(--border-lt); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
 .gm-sel { color: var(--ink); font-weight: 600; user-select: all; }
-.gm-mail { color: var(--navy); text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
+.gm-mail { color: var(--navy); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 
 .gm-side { background: var(--paper-2); border-left: 1px solid var(--border); padding: 24px 28px 26px; display: flex; flex-direction: column; gap: 16px; }
 .gm-card { background: #fff; border: 1px solid var(--border); border-top: 4px solid var(--trinity-yellow); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
@@ -962,6 +987,7 @@ main:focus, #gm-thanks-title:focus { outline: none; }
   <div id="lb" role="region" aria-label="Leaderboards"></div>
   <div id="cm" class="cm" role="region" aria-label="Who is giving"></div>
   <div id="ab" class="ab" role="region" aria-label="About Giving Days and questions"></div>
+  <section id="wg" class="wg" aria-labelledby="wg-h"></section>
 <!--/SHIELD:BODY-->
 </main>
   <footer class="ft"><div class="ft-id"><img class="ft-seal" src="/seal-reverse-96.png" alt="" width="42" height="44"><div><b>Trinity School</b>139 West 91st Street · New York, NY 10024</div></div><div>Questions? <a href="mailto:trinityfund@trinityschoolnyc.org">trinityfund@trinityschoolnyc.org</a> · <a href="tel:+12129326860" style="color:inherit;white-space:nowrap">(212) 932-6860</a><br><a href="https://www.trinityschoolnyc.org/terms-of-use" target="_blank" rel="noopener">Terms of Use &amp; Privacy Policy</a></div></footer>
@@ -1051,13 +1077,15 @@ main:focus, #gm-thanks-title:focus { outline: none; }
         <div class="gm-card">
           <h3>Other ways to give</h3>
           <div class="gm-waytabs">
-            <button type="button" class="gm-waytab" data-way="pledge" aria-expanded="false" aria-controls="gm-way-pledge"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="1"/><path d="M3 9h18M8 2v4M16 2v4M8 14l2.5 2.5L16 11"/></svg>Make a pledge</button>
-            <button type="button" class="gm-waytab" data-way="check" aria-expanded="false" aria-controls="gm-way-check"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="1"/><path d="M3 6l9 7 9-7"/></svg>Mail a check</button>
-            <button type="button" class="gm-waytab" data-way="stock" aria-expanded="false" aria-controls="gm-way-stock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16l4-5 4 3 6-8"/><path d="M15 6h4v4"/></svg>Give stock</button>
+            <button type="button" class="gm-waytab" data-way="pledge" aria-expanded="false" aria-controls="gm-way-pledge"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="1"/><path d="M3 9h18M8 2v4M16 2v4M8 14l2.5 2.5L16 11"/></svg>Pledge</button>
+            <button type="button" class="gm-waytab" data-way="check" aria-expanded="false" aria-controls="gm-way-check"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="5" width="19" height="14" rx="1"/><path d="M3 6l9 7 9-7"/></svg>Check</button>
+            <button type="button" class="gm-waytab" data-way="stock" aria-expanded="false" aria-controls="gm-way-stock"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16l4-5 4 3 6-8"/><path d="M15 6h4v4"/></svg>Stock</button>
+            <button type="button" class="gm-waytab" data-way="wire" aria-expanded="false" aria-controls="gm-way-wire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/></svg>Wire</button>
           </div>
           <div class="gm-waydetail" id="gm-way-pledge" hidden><p>Pledges count toward Giving Days challenges! To make a Trinity Fund pledge, please contact the Advancement Office directly before December 4.</p><p>Email <a class="gm-sel gm-mail" id="gm-pledge-mail" href="mailto:trinityfund@trinityschoolnyc.org">trinityfund@trinityschoolnyc.org</a> or call <span class="gm-sel">(212) 932-6860</span>. Pledges are payable by June 30, 2027.</p></div>
           <div class="gm-waydetail" id="gm-way-check" hidden><p><b>Please make checks payable to Trinity School.</b></p><p>Mail to the Trinity School Advancement Office, 139 West 91st Street, New York, NY 10024.</p></div>
-          <div class="gm-waydetail" id="gm-way-stock" hidden><p>Transfer securities using our stock gift form.</p><a class="gm-link" href="https://www.trinityschoolnyc.org/support-trinity/making-a-stock-gift" target="_blank" rel="noopener">Stock gift instructions →</a></div>
+          <div class="gm-waydetail" id="gm-way-stock" hidden><p>Transfer securities using our stock gift form.</p><a class="gm-link" href="https://www.trinityschoolnyc.org/stockgift" target="_blank" rel="noopener">Stock gift instructions →</a></div>
+          <div class="gm-waydetail" id="gm-way-wire" hidden><p>To make a gift via cash wire transfer, please email us at <a class="gm-sel gm-mail" href="mailto:trinityfund@trinityschoolnyc.org?subject=Cash%20wire%20gift%20instructions">trinityfund@trinityschoolnyc.org</a>, and we will send wiring instructions.</p></div>
         </div>
       </div>
     </div>
@@ -1498,33 +1526,52 @@ function renderCM() {
 }
 renderCM();
 // ── About + FAQ (Trinity's own copy from last year, dates updated) ──
-const STOCK = '<a href="https://www.trinityschoolnyc.org/support-trinity/making-a-stock-gift" target="_blank" rel="noopener">trinityschoolnyc.org/support-trinity/making-a-stock-gift</a>';
+const STOCK = '<a href="https://www.trinityschoolnyc.org/stockgift" target="_blank" rel="noopener">trinityschoolnyc.org/stockgift</a>';
 // Lead sentence follows the main (first) donor-count challenge, so it always matches the "Help Earn Bonus Gifts" card
 const leadText = () => {
   const m = C.find(c => !c.match && c.prize > 0) || { target: 200, prize: 200000 };
   return `If we receive <b>${m.target.toLocaleString('en-US')} new gifts</b> from members of the Trinity community between now and midnight on December 4th, it will unlock <b>${fmt$(m.prize)}</b> in additional support for the Trinity Fund!`;
 };
 const WHY = 'The Trinity Fund is the school\'s philanthropic priority and impacts every student K–12. Your gift today gets us one step closer to unlocking this challenge and reaching our Giving Days goal.';
+const WIRE_MAIL = '<a href="mailto:trinityfund@trinityschoolnyc.org?subject=' + encodeURIComponent('Cash wire gift instructions') + '">trinityfund@trinityschoolnyc.org</a>';
 const WAYS = [
   ['Online', 'Right here on this page.'],
   ['By check', 'Please make checks payable to Trinity School and mail to the Trinity School Advancement Office, 139 West 91st Street, New York, NY 10024.'],
   ['Stock', 'Visit ' + STOCK + ' for information.'],
+  ['Cash wire', 'To make a gift via cash wire transfer, please email us at ' + WIRE_MAIL + ', and we will send wiring instructions.'],
 ];
 const FAQ = [
-  ['How can we participate in Trinity Giving Days?', '<p>You can make your 2026–2027 Trinity Fund gift any of the following ways:</p><ul><li>Online at giving.trinityschoolnyc.org</li><li>Mail a check (payable to Trinity School) to the Trinity School Advancement Office, 139 West 91st Street, New York, NY 10024</li><li>Make a stock gift by visiting ' + STOCK + ' for information</li></ul>'],
+  ['How can we participate in Trinity Giving Days?', '<p>You can make your 2026–2027 Trinity Fund gift any of the following ways:</p><ul><li>Online at giving.trinityschoolnyc.org</li><li>Mail a check (payable to Trinity School) to the Trinity School Advancement Office, 139 West 91st Street, New York, NY 10024</li><li>Make a stock gift by visiting ' + STOCK + ' for information</li><li>Make a cash wire gift: email ' + WIRE_MAIL + ', and we will send wiring instructions</li></ul>'],
   ['Can we give before November 30th?', '<p>Yes, any gift made between now and midnight on December 4th counts.</p>'],
   ['If we normally make our Trinity Fund gift between January & June, how can we participate in Trinity Giving Days?', '<p>You can make a pledge during Trinity Giving Days, which can be fulfilled by June 30, 2027. By making your pledge now, your gift will count toward all challenges and our overall goal.</p>'],
   ['How are matches and challenges different?', '<p>Providing a match or a challenge is a great way to increase your impact. The difference between the two is:</p><div class="kind"><b>Match</b><span>Generates matching funds right away as donors or dollars come in. For example, John will match $100 per donor from the Class of 2000 up to $5,000, <em>or</em> Sarah will match all gifts from current parents up to $5,000.</span></div><div class="kind"><b>Challenge</b><span>Unlocks your gift when a certain threshold is met. For example, Ken will give $10,000 if 20 alums from the Class of 1995 make a gift, <em>or</em> Samantha will give $10,000 if $100,000 is donated from all donors.</span></div>'],
   ['We already made our 2026–2027 Trinity Fund gift or pledge. Can we still participate?', '<p>Yes, any additional gift you make would count toward our challenge goal if you wish to participate. Please know how grateful we are for all your support of Trinity School.</p>'],
   ['How can we find out if we have already made our 2026–2027 Trinity Fund gift?', '<p>Please email <a href="mailto:trinityfund@trinityschoolnyc.org">trinityfund@trinityschoolnyc.org</a> or call (212) 932-6860 and a member of the Advancement Office staff can check for you.</p>'],
 ];
-// Numbered layout's bottom tiles: the page itself covers giving online, so lead with pledges
+// "Ways to give" section (its own navy band below the FAQ): the page covers giving online, so the rows are the other ways
 const PLEDGE_MAIL = 'mailto:trinityfund@trinityschoolnyc.org?subject=' + encodeURIComponent('My Trinity Giving Days Pledge') + '&body=' + encodeURIComponent('I would like to pledge $___ to Trinity Giving Days.');
-const TILES = [
-  ['Make a pledge', 'Pledges count toward Giving Days challenges! To make a Trinity Fund pledge, please contact the Advancement Office directly before December 4.<br><br>Email <a href="' + PLEDGE_MAIL + '">trinityfund@trinityschoolnyc.org</a> or call (212) 932-6860. Pledges are payable by June 30, 2027.'],
-  ['Mail a check', WAYS[1][1]],
-  ['Give stock', WAYS[2][1]],
+const WG_ICONS = {
+  pledge: '<rect x="3" y="4" width="18" height="17" rx="1"/><path d="M3 9h18M8 2v4M16 2v4M8 14l2.5 2.5L16 11"/>',
+  check: '<rect x="2.5" y="5" width="19" height="14" rx="1"/><path d="M3 6l9 7 9-7"/>',
+  stock: '<path d="M3 20h18M5 16l4-5 4 3 6-8"/><path d="M15 6h4v4"/>',
+  wire: '<path d="M3 10l9-6 9 6M5 10v8M9.5 10v8M14.5 10v8M19 10v8M3 20h18"/>',
+};
+const WG_ROWS = [
+  ['pledge', 'Make a pledge', '<p>Pledges count toward Giving Days challenges! To make a Trinity Fund pledge, please contact the Advancement Office directly before December 4.</p><p>Email <a href="' + PLEDGE_MAIL + '">trinityfund@trinityschoolnyc.org</a> or call (212) 932-6860. <span class="wg-note">Pledges are payable by June 30, 2027.</span></p>'],
+  ['check', 'Mail a check', '<p>Please make checks payable to <b>Trinity School</b> and mail to the Trinity School Advancement Office, 139 West 91st Street, New York, NY 10024.</p>'],
+  ['stock', 'Give stock', '<p>Visit ' + STOCK + ' for information.</p>'],
+  ['wire', 'Cash wire gifts', '<p>To make a gift via cash wire transfer, please email us at ' + WIRE_MAIL + ', and we will send wiring instructions.</p>'],
 ];
+function renderWG() {
+  const el = document.getElementById('wg');
+  if (!el) return;
+  el.innerHTML = `<div class="wg-panel">
+    <div class="wg-head"><h2 class="wg-title" id="wg-h">Ways to <em>give</em></h2><p class="wg-sub">Any gift made between now and midnight on December 4th counts toward the Giving Days challenges.</p></div>
+    <div class="wg-online"><div><b>Give online</b><span>The fastest way. Give right here on this page.</span></div><button type="button" class="wg-btn">Give now</button></div>
+    <div class="wg-rows">${WG_ROWS.map(([ic, k, v]) => `<div class="wg-row"><h3><svg viewBox="0 0 24 24" aria-hidden="true">${WG_ICONS[ic]}</svg>${k}</h3><div>${v}</div></div>`).join('')}</div>
+  </div>`;
+  el.querySelector('.wg-btn').addEventListener('click', giveClick);
+}
 let abView = 'num', abTab = 'about';
 const faqList = numbered => FAQ.map(([q, a], i) => `<details class="faq-item"${i === 0 ? ' open' : ''}><summary>${numbered ? `<span class="n">${String(i + 1).padStart(2, '0')}</span>` : ''}${q}</summary><div class="faq-body">${a}</div></details>`).join('');
 const waysList = () => `<ul class="ways-list">${WAYS.map(([k, v]) => `<li><b>${k}</b><span>${v}</span></li>`).join('')}</ul>`;
@@ -1537,7 +1584,6 @@ const AB = {
       <div class="sec-head" style="justify-content:center"><div class="sec-title">About <em>Giving Days</em></div></div>
       <div class="ab-lead">${leadText()}</div><p class="ab-sub">${WHY}</p>
       ${faqList(true)}
-      <div class="ways-tiles">${TILES.map(([k, v]) => `<div class="ways-tile"><b>${k}</b><span>${v}</span></div>`).join('')}</div>
     </div>`,
   tabs: () => `<div class="ab-tabs">
       <div class="ab-tabbar">${[['about', 'About'], ['faq', 'FAQ'], ['ways', 'Ways to give']].map(([k, l]) => `<button data-t="${k}" class="${abTab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
@@ -1550,6 +1596,7 @@ function renderAB() {
   el.querySelectorAll('[data-t]').forEach(b => b.addEventListener('click', () => { abTab = b.dataset.t; renderAB(); }));
 }
 renderAB();
+renderWG();
 
 
 
