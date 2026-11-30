@@ -514,7 +514,7 @@ app.use(express.json());
 // logs as "[CSP]") but block nothing, so the gift form cannot break. Once a full test gift shows a clean log it can be enforced.
 const CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://*.blackbaud.com https://*.blackbaudcdn.net https://www.google.com https://www.gstatic.com https://cdn.jsdelivr.net https://player.vimeo.com https://f.vimeocdn.com https://doublethedonation.com https://*.doublethedonation.com https://*.360matchpro.com",
+  "script-src 'self' 'unsafe-inline' https://*.blackbaud.com https://*.blackbaudcdn.net https://www.google.com https://www.gstatic.com https://player.vimeo.com https://f.vimeocdn.com https://doublethedonation.com https://*.doublethedonation.com https://*.360matchpro.com",
   "style-src 'self' 'unsafe-inline' https://*.blackbaud.com https://*.blackbaudcdn.net https://doublethedonation.com",
   "font-src 'self' data: https://doublethedonation.com",
   "img-src 'self' data: https:",
