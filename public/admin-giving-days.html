@@ -465,6 +465,8 @@
         <div class="field" style="margin:0"><label for="gf-last">Last name</label><input type="text" id="gf-last" maxlength="100"></div>
       </div>
       <div class="field" style="margin:0"><label for="gf-email">Email</label><input type="email" id="gf-email" maxlength="200"></div>
+      <div class="field" style="margin:0"><label for="gf-wall">Name on the donor wall</label><input type="text" id="gf-wall" maxlength="200">
+        <p class="hint" id="gf-wall-hint" style="margin:4px 0 0"></p></div>
       <label class="check"><input type="checkbox" id="gf-anon"> Anonymous: hide the name on the donor wall</label>
       <div class="gf-sec">Gift amount</div>
       <div class="field" style="max-width:200px;margin:0"><label for="gf-amount">Amount ($)</label><input type="number" id="gf-amount" min="0.01" step="0.01"></div>
@@ -1556,6 +1558,9 @@ function openGift(g) {
   $('gf-year').value = g.class_year ?? ''; $('gf-excl').checked = g.excluded;
   $('gf-first').value = g.first_name || ''; $('gf-last').value = g.last_name || ''; $('gf-email').value = g.email || '';
   $('gf-anon').checked = !!g.anonymous; $('gf-amount').value = g.amount;
+  $('gf-wall').value = g.wall_name || ''; $('gf-wall').dataset.def = g.wall_name_default || '';
+  $('gf-wall-hint').innerHTML = (g.display_name ? 'Set by hand. ' : g.has_donor ? "From the donor's RE Addressee. " : 'From the name typed on the form (this gift isn\'t linked to a donor record). ')
+    + 'Edit it to change how this donor appears; clear it to go back to' + (g.has_donor ? ' the Addressee' : ' the typed name') + '. Ignored if Anonymous is checked. Couples are listed once per household unless a name is set by hand.';
   $('gf-amount').disabled = g.from_re;
   $('gf-amount-hint').textContent = g.from_re ? "This gift came from Raiser's Edge, so its amount is set there. Change it in RE and the next import follows." : "Changes this record and the totals only. A payment already taken in Blackbaud is not changed.";
   const rec = (k, v) => `<div class="rec"><b>${esc(k)}</b><span>${esc(v || '—')}</span></div>`;
@@ -1579,6 +1584,7 @@ $('gf-save').onclick = async () => {
       class_year: $('gf-year').value === '' ? null : $('gf-year').value, excluded: $('gf-excl').checked,
       first_name: $('gf-first').value, last_name: $('gf-last').value, email: $('gf-email').value, anonymous: $('gf-anon').checked,
       amount: $('gf-amount').value,
+      ...(() => { const w = $('gf-wall').value.trim(), d = $('gf-wall').dataset.def || ''; const cur = editingGift.display_name || ''; const next = (w === d || w === '') ? '' : w; return next !== cur ? { display_name: next } : {}; })(),
     });
     $('gdlg').close(); toast('Saved'); loadGifts(); loadChallenges();
   } catch (e) { const el = $('gf-error'); el.textContent = e.message; el.style.display = 'block'; }

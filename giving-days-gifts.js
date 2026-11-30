@@ -4,7 +4,7 @@
 
 const { TAGS } = require('./giving-days-admin');
 const { TOKEN_RE, qualifies, cleanSource } = require('./giving-days-donors');
-const { loadGifts, giftTags, countStatus, invalidate } = require('./giving-days-progress');
+const { loadGifts, giftTags, giftWallName, countStatus, invalidate } = require('./giving-days-progress');
 const { sendGiftEmails, sendUnrecordedGiftAlert, sendSystemAlert, buildPersonalization } = require('./giving-days-emails');
 
 const TAG_KEYS = TAGS.map(t => t.key);
@@ -192,6 +192,7 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
           transaction_id: g.transaction_id, re_id: g._donor ? g._donor.re_id || null : null,
           class_year: g.class_year != null ? g.class_year : g._donor ? g._donor.class_year : null,
           grades: g.grades, tags: t.tags, tag_sources: t.sources,
+          display_name: g.display_name || null, wall_name: giftWallName(g), wall_name_default: giftWallName(g, false),
           status: countStatus(g, s.data),
         };
       });
@@ -304,6 +305,7 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
     if (has('first_name')) patch.first_name = name(b.first_name) || null;
     if (has('last_name')) patch.last_name = name(b.last_name) || null;
     if (has('anonymous')) patch.anonymous = b.anonymous === true;
+    if (has('display_name')) patch.display_name = str(b.display_name, 200).replace(/\s+/g, ' ').trim() || null;   // needs sql/gd-23-display-name.sql
     if (has('email')) {
       const em = str(b.email, 200).toLowerCase();
       if (em && !/^\S+@\S+\.\S+$/.test(em)) return res.status(400).json({ error: 'That email address is not valid.' });
@@ -338,7 +340,10 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
         patch.tags_removed = [...base].filter(t => !want.has(t));
       }
       const { error } = await supabase.from('gd_gifts').update({ ...patch, updated_at: new Date().toISOString() }).eq('id', g.id);
-      if (error) throw error;
+      if (error) {
+        if ('display_name' in patch && /display_name/.test(error.message || '')) return res.status(400).json({ error: 'The wall name can\'t be saved yet: run sql/gd-23-display-name.sql in Supabase first.' });
+        throw error;
+      }
       invalidate();
       res.json({ ok: true });
     } catch (err) { fail(res, err); }
