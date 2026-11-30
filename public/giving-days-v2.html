@@ -1461,7 +1461,8 @@ const DONORS = [
 ];
 // Relative time for the donor wall ("Just now", "6 min ago", "2 hr ago", "3 days ago")
 const ago = iso => {
-  const m = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+  if (m < -1) return 'Today';   // offline gifts are dated noon on their gift date, which can still be ahead of us: not "just now"
   return m < 1 ? 'Just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' hr ago' : Math.round(m / 1440) + ' days ago';
 };
 function applyWall(wall) {

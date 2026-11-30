@@ -119,7 +119,7 @@ function buildWall(ppl) {
     const last = p.gifts[p.gifts.length - 1];
     const donor = [...p.gifts].reverse().map(g => g._donor).find(d => d && d.addressee && String(d.addressee).trim());
     const group = GROUP_ORDER.find(g => mine.has(g));
-    if (last.anonymous) { recent.push({ name: 'Anonymous', group, at: last.created_at }); continue; }
+    if (last.anonymous) { recent.push({ name: 'Anonymous', group, at: last.added_at || last.created_at }); continue; }
     const hand = [...p.gifts].reverse().find(g => g.display_name && String(g.display_name).trim());
     let name;
     if (hand) name = String(hand.display_name).trim();   // set by hand in the admin: shown as typed, and not merged with a household
@@ -130,7 +130,7 @@ function buildWall(ppl) {
       const who = [last.first_name, last.last_name].filter(Boolean).join(' ');
       name = !who ? 'Anonymous' : who + (mine.has('alumni') && p.class_year ? ' \u2019' + String(p.class_year).slice(-2) : '');
     }
-    recent.push({ name, group, at: last.created_at });
+    recent.push({ name, group, at: last.added_at || last.created_at });
   }
   recent.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   return { total: ppl.length, classes, grades, groups, donors: recent.slice(0, WALL_MAX) };
