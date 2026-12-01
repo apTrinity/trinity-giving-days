@@ -232,7 +232,8 @@ module.exports = function mountGivingDaysSync(app, { supabase, requireAdmin, sky
     const ex = await skyRequest({ method: 'post', url: 'https://api.sky.blackbaud.com/query/queries/executebyid', params: { product: 'RE', module: 'None' }, data: { id } });
     const jobId = ex.data && ex.data.id;
     if (!jobId) throw new Error('Blackbaud did not return a job for query ' + id);
-    for (let i = 0; i < 60; i++) {
+    const waitMin = Math.max(1, parseInt(process.env.GD_SYNC_QUERY_WAIT_MIN || '15', 10) || 15);   // how long to wait for Blackbaud to finish the query
+    for (let i = 0; i < Math.ceil(waitMin * 15); i++) {   // one check every 4 seconds
       await new Promise(r => setTimeout(r, 4000));
       const j = await skyRequest({ method: 'get', url: 'https://api.sky.blackbaud.com/query/jobs/' + jobId, params: { product: 'RE', module: 'None', include_read_url: 1 } });
       const st = j.data && j.data.status;
@@ -242,7 +243,7 @@ module.exports = function mountGivingDaysSync(app, { supabase, requireAdmin, sky
       }
       if (['Failed', 'Cancelled'].includes(st)) throw new Error('The RE query job ' + st.toLowerCase() + '.');
     }
-    throw new Error('The RE query took longer than 4 minutes.');
+    throw new Error('The RE query took longer than ' + waitMin + ' minutes.');
   }
 
   async function execute(apply, by) {
