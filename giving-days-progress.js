@@ -105,9 +105,13 @@ function giftWallName(g, withOverride = true) {
 function buildWall(ppl) {
   const classes = {}, grades = {}, groups = { alumni: 0, parents: 0, poa: 0, staff: 0, friends: 0 };
   const recent = [], seenHousehold = new Set();
+  // The wall goes by when a gift arrived here (added_at), not its gift date: an offline gift is dated by RE
+  // but should appear where it landed, alongside online gifts. Counting still follows created_at.
+  const arrived = g => g.added_at || g.created_at;
+  const latest = p => p.gifts.reduce((a, g) => (arrived(g) > arrived(a) ? g : a));
   // Newest first, so a household that gave twice (two spouses, two emails) is listed once, at its latest gift
   const ordered = ppl.slice().sort((a, b) => {
-    const t = p => p.gifts[p.gifts.length - 1].created_at;
+    const t = p => arrived(latest(p));
     return t(a) < t(b) ? 1 : t(a) > t(b) ? -1 : 0;
   });
   for (const p of ordered) {
@@ -116,10 +120,10 @@ function buildWall(ppl) {
     mine.forEach(g => { groups[g]++; });
     if (p.class_year != null && (p.tags.includes('alumni') || p.tags.includes('alumna'))) classes[p.class_year] = (classes[p.class_year] || 0) + 1;
     if (p.tags.includes('current_parent')) p.grades.forEach(g => { grades[g] = (grades[g] || 0) + 1; });
-    const last = p.gifts[p.gifts.length - 1];
+    const last = latest(p);
     const donor = [...p.gifts].reverse().map(g => g._donor).find(d => d && d.addressee && String(d.addressee).trim());
     const group = GROUP_ORDER.find(g => mine.has(g));
-    if (last.anonymous) { recent.push({ name: 'Anonymous', group, at: last.added_at || last.created_at }); continue; }
+    if (last.anonymous) { recent.push({ name: 'Anonymous', group, at: arrived(last) }); continue; }
     const hand = [...p.gifts].reverse().find(g => g.display_name && String(g.display_name).trim());
     let name;
     if (hand) name = String(hand.display_name).trim();   // set by hand in the admin: shown as typed, and not merged with a household
@@ -130,7 +134,7 @@ function buildWall(ppl) {
       const who = [last.first_name, last.last_name].filter(Boolean).join(' ');
       name = !who ? 'Anonymous' : who + (mine.has('alumni') && p.class_year ? ' \u2019' + String(p.class_year).slice(-2) : '');
     }
-    recent.push({ name, group, at: last.added_at || last.created_at });
+    recent.push({ name, group, at: arrived(last) });
   }
   recent.sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
   return { total: ppl.length, classes, grades, groups, donors: recent.slice(0, WALL_MAX) };
