@@ -1396,7 +1396,7 @@ const LB = {
       <div class="pd-top">${boardTabs()}${lbBoard === 'alumni' ? '<form class="lb-find" id="pd-form" role="search"><input class="lb-search" id="pd-find" type="search" inputmode="numeric" enterkeyhint="search" maxlength="4" placeholder="Find your class (e.g. 1996)" aria-label="Find your class year"><button type="submit">Find</button></form>' : ''}</div>
       <div class="lb-hit" id="lb-hit" aria-live="polite"></div>
       <div class="pd">${step(R[1], 'second', '2nd')}${step(R[0], 'first', '1st place')}${step(R[2], 'third', '3rd')}</div>
-      <div class="lb-card"><ol class="pd-list" id="pd-list">${R.slice(3, 10).map(r => `<li><span class="r">${r.rank}</span><span>${r.label}${r.reunion ? '<span class="reu">Reunion</span>' : ''}</span><span class="sx-bar"><i style="width:${r.donors / (R[0].donors || 1) * 100}%"></i></span><span class="sx-n">${r.donors}</span></li>`).join('')}</ol></div>`;
+      <div class="lb-card"><ol class="pd-list" id="pd-list">${R.slice(3, lbBoard === 'alumni' ? 10 : R.length).map(r => `<li><span class="r">${r.rank}</span><span>${r.label}${r.reunion ? '<span class="reu">Reunion</span>' : ''}</span><span class="sx-bar"><i style="width:${r.donors / (R[0].donors || 1) * 100}%"></i></span><span class="sx-n">${r.donors}</span></li>`).join('')}</ol></div>`;
   },
 };
 function renderLB() {
