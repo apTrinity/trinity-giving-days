@@ -70,7 +70,7 @@ function buildPersonalization(gift, profile, deps) {
       name: c.name, match, done, pct: Math.max(2, Math.min(100, Math.round(cur / target * 100))),
       prize: match ? target : Number(c.prize || 0),
       line: match ? `${money(cur).replace('.00', '')} of ${money(target).replace('.00', '')} matched`
-        : done ? `${target} of ${target} ${c.unit || 'donors'}: goal met!`
+        : done ? (Number(c.prize) ? `Unlocked! ${money(c.prize).replace('.00', '')} for the Trinity Fund` : `Goal met: ${target} of ${target} ${c.unit || 'donors'}!`)
         : `${cur} of ${target} ${c.unit || 'donors'} · ${target - cur} to go`,
     });
   }
@@ -104,7 +104,7 @@ const impactCard = p => {
           <table cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;margin:6px 0 4px;"><tr>
             <td style="height:8px;background-color:#FCB104;width:${c.pct}%;font-size:0;line-height:0;">&nbsp;</td>
             <td style="height:8px;background-color:#E4E2DC;font-size:0;line-height:0;">&nbsp;</td></tr></table>
-          <div style="font-family:Arial,sans-serif;font-size:12px;color:#555;">${esc(c.line)}</div>
+          <div style="font-family:Arial,sans-serif;font-size:12px;${c.done ? 'font-weight:bold;color:#02193B;' : 'color:#555;'}">${esc(c.line)}</div>
         </div>`).join('');
   const standing = st.length ? `<div style="font-family:Arial,sans-serif;font-size:13px;color:#02193B;line-height:1.7;${ch.length ? 'border-top:1px solid #E4E2DC;padding-top:10px;' : ''}">${st.map(x => '&#9679; ' + esc(x)).join('<br>')}</div>` : '';
   return `
