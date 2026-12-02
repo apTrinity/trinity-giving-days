@@ -1658,6 +1658,8 @@ vf.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { 
 // ── Hero numbers (sample) ──
 let GOAL = (GD.campaign && GD.campaign.settings && GD.campaign.settings.goal_donors) || 200;
 let heroDonors = 0, heroRaised = 0;   // heroDonors holds the number of GIFTS (the 200 new gifts hook)
+// The headline "raised" is real gift dollars PLUS every challenge prize unlocked and every matched dollar so far (`unlocked`, set by applyChallenges, which always runs before renderHero).
+const raisedTotal = () => Math.round(heroRaised + unlocked);
 // Real counts from gifts once the server provides them (test gifts count only while the admin switch is on)
 // ── In-place updates: numbers count up, bars glide, nothing else is redrawn ──
 const NUM = /\d[\d,]*/g;
@@ -1737,7 +1739,7 @@ function renderHeroNew() {
     <div class="pn-rule">When we receive <b>${c.target} more new gifts</b></div>
     <div class="pn-bar"><i style="width:${w}%"></i></div>
     <div class="pn-cap"><b>${c.cur} of ${c.target}</b> · ${Math.max(c.target - c.cur, 0)} to go</div>
-    <div class="pn-goal"><b>${fmt$(Math.round(heroRaised))}</b>raised so far</div>`;
+    <div class="pn-goal"><b>${fmt$(raisedTotal())}</b>raised so far</div>`;
   el.setAttribute('aria-label', `New bonus challenge: ${$(c.prize)} when we receive ${c.target} more new gifts. ${c.cur} of ${c.target} so far. Show details.`);
   prog.classList.add('hasnew');
 }
@@ -1747,7 +1749,7 @@ const heroNewGo = () => { const ch = document.getElementById('chal'); if (ch) ch
 function renderHero() {
   heroText('donor-count', String(heroDonors));
   document.getElementById('goal-label').textContent = 'of ' + GOAL.toLocaleString('en-US') + ' gifts';
-  heroText('stat-raised', fmt$(Math.round(heroRaised)));   // a campaign total reads best in whole dollars (an individual gift keeps its cents)
+  heroText('stat-raised', fmt$(raisedTotal()));   // a campaign total reads best in whole dollars (an individual gift keeps its cents)
   heroText('stat-togo', String(Math.max(GOAL - heroDonors, 0)));
   const pctDone = Math.min(heroDonors / GOAL, 1) * 100;
   document.getElementById('seal-fill').style.height = pctDone + '%';
