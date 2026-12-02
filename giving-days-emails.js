@@ -100,7 +100,7 @@ const impactCard = p => {
   if (!ch.length && !st.length) return '';
   const rows = ch.map(c => `
         <div style="margin:0 0 14px;">
-          <div style="font-size:15px;font-weight:bold;color:#02193B;">${esc(c.name)}${c.prize ? ` <span style="font-weight:normal;color:#787878;font-size:13px;">&middot; ${money(c.prize).replace('.00', '')} ${c.match ? 'match' : 'bonus'}</span>` : ''}</div>
+          <div style="font-size:15px;font-weight:bold;color:#02193B;">${esc(c.name)}${c.prize && !c.done ? ` <span style="font-weight:normal;color:#787878;font-size:13px;">&middot; ${money(c.prize).replace('.00', '')} ${c.match ? 'match' : 'bonus'}</span>` : ''}</div>
           <table cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;margin:6px 0 4px;"><tr>
             <td style="height:8px;background-color:#FCB104;width:${c.pct}%;font-size:0;line-height:0;">&nbsp;</td>
             <td style="height:8px;background-color:#E4E2DC;font-size:0;line-height:0;">&nbsp;</td></tr></table>
