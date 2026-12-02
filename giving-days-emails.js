@@ -166,7 +166,7 @@ function renderConfirmation(g, p) {
     <p style="margin:0 0 16px;color:#444;">Giving Days run from November 30 to December 4. Follow along as our community comes together at <a href="${SITE}" style="color:#02193B;font-weight:bold;">giving.trinityschoolnyc.org</a>.</p>
     <p style="margin:0 0 16px;color:#444;">If you have any questions about your gift, please write to us at <a href="mailto:trinityfund@trinityschoolnyc.org" style="color:#02193B;">trinityfund@trinityschoolnyc.org</a>.</p>
     <p style="margin:0 0 4px;color:#444;">With gratitude,</p>
-    <p style="margin:0 0 26px;color:#02193B;font-weight:bold;">Oz, Francie, Abigail, Li-An, Migdalia, Philip, Sarah and Andrew<br><span style="font-weight:normal;color:#787878;">Trinity School Advancement Office</span></p>
+    <p style="margin:0 0 26px;color:#02193B;font-weight:bold;">Oz, Francie, Abigail, Li-An, Philip, Andrew, Migdalia, Sarah, and Isabel<br><span style="font-weight:normal;color:#787878;">Trinity School Advancement Office</span></p>
   </div>
   <!-- Gift card: white with a yellow top edge, like the page's cards -->
   <div style="padding:0 32px 22px;background-color:#ffffff;">
