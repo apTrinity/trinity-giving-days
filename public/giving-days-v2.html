@@ -1094,6 +1094,11 @@ main:focus, #gm-thanks-title:focus { outline: none; }
           <input class="gm-input" id="gm-employer" placeholder="Type your employer’s name" aria-label="Employer name" hidden>
           <small class="gm-empnote" id="gm-employer-note" hidden>This is just for our records. To check a company, use the lookup above.</small>
         </div>
+        <div data-step="2" style="margin-top:14px">
+          <label class="gm-label" for="gm-cardname">Name on card</label>
+          <input class="gm-input" id="gm-cardname" placeholder="Name exactly as it appears on your card" autocomplete="cc-name" aria-label="Name on card">
+          <div class="gm-fielderr" id="gm-cardname-err" hidden></div>
+        </div>
         <label class="gm-check" data-step="2"><input type="checkbox" id="gm-anon"> Please list my gift as anonymous</label>
         <div class="gm-error" id="gm-error" hidden role="alert" data-step="2"></div>
         <button type="button" class="gm-pay" id="gm-pay" data-step="2">Complete <span id="gm-pay-amt">$2,500</span> gift</button>
@@ -2204,7 +2209,12 @@ $gm('gm-pay').addEventListener('click', () => {
   if (gm.configFailed) return gmError('We could not reach the payment system. Please refresh this page and try again.');
   if (!gm.checkout || !gm.ready) return gmError('The payment system is still loading. Please try again in a moment.');
   gmError('');
-  gm.checkout.checkoutModal.openPaymentForm({ baseAmount: Math.round(gm.amount * 100), billingDetails: { name: first + ' ' + last, email } });
+  // The cardholder types their own name (never pre-filled from the link: a gift made with someone else's link carried their name, 12/3).
+  // Blackbaud's card window has no name field, so this is what is recorded as the cardholder.
+  const cardName = $gm('gm-cardname').value.replace(/\s+/g, ' ').trim();
+  if (cardName.length < 2) { fieldErr('gm-cardname', 'gm-cardname-err', 'Please enter the name on your card.'); $gm('gm-cardname').focus(); return gmError('Please enter the name on your card.'); }
+  fieldErr('gm-cardname', 'gm-cardname-err', '');
+  gm.checkout.checkoutModal.openPaymentForm({ baseAmount: Math.round(gm.amount * 100), billingDetails: { name: cardName, email } });
 });
 
 function gmThanks(total) {
@@ -2244,7 +2254,7 @@ function gmInitCheckout(configId) {
     const total = e.transaction.amountDetails.total / 100;
     const body = {
       transaction_id: e.transaction.id, amount: total,
-      first_name: $gm('gm-first').value.trim(), last_name: $gm('gm-last').value.trim(), email: $gm('gm-email').value.trim(),
+      first_name: $gm('gm-first').value.trim(), last_name: $gm('gm-last').value.trim(), email: $gm('gm-email').value.trim(), card_name: $gm('gm-cardname').value.replace(/\s+/g, ' ').trim(),
       anonymous: $gm('gm-anon').checked, employer_match: $gm('gm-match').checked, employer: $gm('gm-match').checked ? $gm('gm-employer').value.trim() : '', affiliations: gmAffiliations(), token: GD.token || null, source: GD.src || null,
     };
     // The card is authorized, but the gift is only complete once our server has captured and saved it. Until it answers, show

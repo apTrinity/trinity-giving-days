@@ -125,7 +125,10 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
       row.donor_id = await findDonor(typeof b.token === 'string' ? b.token : '', email);
       const source = cleanSource(b.source);
       const withSource = source ? { ...row, source } : row;
-      let { data, error } = await supabase.from('gd_gifts').insert(match ? { ...withSource, ...match } : withSource).select('id').single();
+      const cardName = name(b.card_name) || null;   // the name the donor typed as the cardholder (column from sql/gd-26-card-name.sql)
+      const base = match ? { ...withSource, ...match } : withSource;
+      let { data, error } = cardName ? await supabase.from('gd_gifts').insert({ ...base, card_name: cardName }).select('id').single() : { data: null, error: { code: '42703' } };
+      if (error && (error.code === '42703' || error.code === 'PGRST204' || /card_name/.test(error.message || ''))) ({ data, error } = await supabase.from('gd_gifts').insert(base).select('id').single());   // no card_name column yet (or none sent): save the gift without it. Supabase reports a missing column as 42703 or PGRST204.
       // Source and employer-match are optional columns (sql/gd-12 and gd-14). If one has not been added yet, record the gift without it rather than lose it.
       if (error && match && error.code === '42703') ({ data, error } = await supabase.from('gd_gifts').insert(withSource).select('id').single());
       if (error && source && error.code === '42703') ({ data, error } = await supabase.from('gd_gifts').insert(row).select('id').single());
@@ -192,7 +195,7 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
           transaction_id: g.transaction_id, re_id: g._donor ? g._donor.re_id || null : null,
           class_year: g.class_year != null ? g.class_year : g._donor ? g._donor.class_year : null,
           grades: g.grades, tags: t.tags, tag_sources: t.sources,
-          display_name: g.display_name || null, wall_name: giftWallName(g), wall_name_default: giftWallName(g, false),
+          card_name: g.card_name || null, display_name: g.display_name || null, wall_name: giftWallName(g), wall_name_default: giftWallName(g, false),
           status: countStatus(g, s.data),
         };
       });
