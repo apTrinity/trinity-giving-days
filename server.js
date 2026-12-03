@@ -3045,6 +3045,9 @@ app.post('/api/admin/update-ask-amounts', requireAdmin, async (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 // Start
 // ─────────────────────────────────────────────────────────────────────────────
+// Countdown clock picture for emails (/countdown.gif). Its own try block: if it fails to load, nothing else is affected.
+try { require('./giving-days-countdown')(app); } catch (err) { console.error('Countdown image failed to load:', err.message); }
+
 // Personal links: must stay after every other route (see giving-days-donors.js).
 if (gdAdmin) {
   try {

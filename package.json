@@ -15,11 +15,13 @@
     "node": ">=24.22.1 <25"
   },
   "dependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "@supabase/supabase-js": "^2.104.1",
     "axios": "^1.13.6",
     "csv-parse": "^6.2.1",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
+    "gifenc": "^1.0.3",
     "resend": "^6.12.2"
   }
 }
