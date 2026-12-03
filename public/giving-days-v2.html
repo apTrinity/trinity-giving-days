@@ -1171,7 +1171,7 @@ let ASK = { on: S0.ask_personalize !== false, steps: S0.ask_steps || 2 };   // s
 
 // ── Challenges (sample data, mocked as Wednesday 12/2) ──
 const C = [];   // filled from the server by applyChallenges (no sample challenges here: a hidden challenge must never be in the page source)
-const isDone = c => !c.match && c.cur >= c.target;
+const isDone = c => c.target > 0 && c.cur >= c.target;   // challenges and matches alike: once the target / cap is reached, the card gets the "Goal met" treatment
 let unlocked = C.reduce((t, c) => t + (c.match ? c.cur : isDone(c) ? c.prize : 0), 0);
 const TODAY = 2;
 const DAYS = [['Mon', '11/30'], ['Tue', '12/1'], ['Wed', '12/2'], ['Thu', '12/3'], ['Fri', '12/4']];
@@ -1281,17 +1281,17 @@ const isNewLead = c => !!c && c === leadOf() && !!c.gifts && !isDone(c) && C.som
 const CHAL = {
   ub: () => {
     const LEAD = leadOf();
-    const stage = c => c === LEAD ? 0 : isDone(c) ? 1 : c.soon ? 3 : 2;   // featured first, then the goals already met (so it's obvious they were), then the rest
+    const stage = c => c === LEAD ? 0 : isDone(c) ? 3 : c.soon ? 2 : 1;   // featured first, then in progress, then upcoming, and finished goals at the end
     const order = [...C].sort((x, y) => stage(x) - stage(y));
     const card = c => {
       const d = isDone(c), lead = c === LEAD, w = Math.min(c.cur / c.target, 1) * 100;
-      const pill = d ? 'Unlocked' : (lead && isNewLead(c)) ? 'New challenge' : c.mystery ? escT(c.teaser.pill || 'Revealed ' + c.startDayShort + ' ' + c.startMD) : c.soon ? `Starts ${c.startDayShort} ${c.startMD}` : c.match ? 'Matching' : 'In progress';
+      const pill = d ? (c.match ? 'Fully matched' : 'Unlocked') : (lead && isNewLead(c)) ? 'New challenge' : c.mystery ? escT(c.teaser.pill || 'Revealed ' + c.startDayShort + ' ' + c.startMD) : c.soon ? `Starts ${c.startDayShort} ${c.startMD}` : c.match ? 'Matching' : 'In progress';
       const forTxt = c.label || (c.who && !/^every donor/i.test(c.who) ? c.who : '');
       const forLine = forTxt ? `<span class="ub-for">For ${escT(forTxt)}</span>` : '';
       const rule = c.mystery ? (c.teaser.front ? escT(c.teaser.front) : `A <b>secret challenge</b> is waiting. Come back ${c.startDay} to see what it unlocks.`) : `${forLine}${c.match ? 'Gifts <b>matched</b> dollar for dollar'
         : c.gifts ? `When we receive <b>${c.target} ${isNewLead(c) ? 'more ' : ''}new gifts</b>${c.soon ? ' on ' + c.startDay : ''}`
         : c.soon ? `When <b>${c.target} ${c.unit}</b> give on ${c.startDay}` : `When <b>${c.target} ${c.unit}</b> give`}`;
-      const cap = c.soon ? '' : d ? `<b>${c.target} of ${c.target}</b>${c.prize ? ' · ' + $(c.prize) + ' unlocked' : ''}` : c.match ? `<b>${$(c.cur)}</b> so far`
+      const cap = c.soon ? '' : d ? (c.match ? `<b>${$(c.target)} of ${$(c.target)}</b> matched` : `<b>${c.target} of ${c.target}</b>${c.prize ? ' · ' + $(c.prize) + ' unlocked' : ''}`) : c.match ? `<b>${$(c.cur)}</b> so far`
         : `<b>${c.cur} of ${c.target}</b>${lead ? ` · ${c.target - c.cur} to go` : ''}`;
       return `<div class="ub-card${lead ? ' lead' : ''}${d ? ' done' : ''}${c.soon ? ' soon' : ''}${c.mystery ? ' mystery' : ''}${c.you ? ' you' : ''}${c.mystery && c.teaser.flip === false ? ' noflip' : ''}"${c.mystery && c.teaser.flip === false ? '' : ` role="button" tabindex="0" aria-pressed="false" aria-label="${c.mystery ? 'Mystery challenge' : c.name}: show more" aria-describedby="ubd-${c.id || ''}"`}>
           <span class="sr-only" id="ubd-${c.id || ''}">${c.mystery ? '' : c.desc[0]}</span>
