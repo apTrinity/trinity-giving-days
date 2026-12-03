@@ -1356,6 +1356,8 @@ function showOffAlert(r) {
 let offAlertTimer = null;   // started in enter(), after sign-in (before that, the call would reload the login page)
 // ── Gifts ──
 let gifts = [], editingGift = null, reSettingsLoaded = false;
+// The name typed as the cardholder differs from the giver's last name (a gift made with someone else's card or link).
+const cardDiffers = g => { const n = x => String(x || '').toLowerCase().replace(/[^a-z]/g, ''); return !!(g.card_name && g.last_name && !n(g.card_name).includes(n(g.last_name))); };
 const STATUS = { counts: ['ok', 'Counts'], test: ['test', 'Test · not counted'], early: ['off', 'Before counting starts'], late: ['off', 'After the campaign'], excluded: ['off', 'Excluded'] };
 const whenDay = iso => new Date(iso).toLocaleDateString('en-US', { timeZone: ET, month: 'short', day: 'numeric' });
 const whenTime = iso => new Date(iso).toLocaleTimeString('en-US', { timeZone: ET, hour: 'numeric', minute: '2-digit' });
@@ -1455,7 +1457,7 @@ function renderGifts() {
     const [cls, txt] = STATUS[g.status] || ['off', g.status];
     const name = g.anonymous ? '<span class="nm anon">Anonymous</span>' : `<span class="nm">${esc([g.first_name, g.last_name].filter(Boolean).join(' ') || '(no name)')}</span>`;
     const tags = g.tags.map(t => `<span class="tg ${g.tag_sources[t] === 'declared' ? '' : g.tag_sources[t]}">${esc(label(t))}</span>`).join('');
-    const detail = [g.class_year ? 'Class of ' + g.class_year : '', g.has_donor ? '' : 'not linked to a donor'].filter(Boolean).join(' · ');
+    const detail = [g.class_year ? 'Class of ' + g.class_year : '', g.has_donor ? '' : 'not linked to a donor', cardDiffers(g) ? 'card: ' + g.card_name : ''].filter(Boolean).join(' · ');
     const grades = g.grades.length ? g.grades.map(x => `<span class="bdg gr">${esc(x)}</span>`).join('') : '<span style="color:#ddd">—</span>';
     const src = (g.from_re ? '<span class="bdg offl">Offline</span>' : '<span class="bdg on">Online</span>') + (g.source && !g.from_re ? ` <span class="sub">${esc(g.source)}</span>` : '');
     const first = g.re_synced_at ? '<span class="imp">✓ Imported</span>'
@@ -1564,7 +1566,7 @@ function openGift(g) {
   $('gf-amount').disabled = g.from_re;
   $('gf-amount-hint').textContent = g.from_re ? "This gift came from Raiser's Edge, so its amount is set there. Change it in RE and the next import follows." : "Changes this record and the totals only. A payment already taken in Blackbaud is not changed.";
   const rec = (k, v) => `<div class="rec"><b>${esc(k)}</b><span>${esc(v || '—')}</span></div>`;
-  $('gf-record').innerHTML = rec('Source', g.from_re ? 'offline (from RE)' : 'online' + (g.source ? ' · link tag ' + g.source : ''))
+  $('gf-record').innerHTML = rec('Name on card', g.card_name ? g.card_name + (cardDiffers(g) ? '  (differs from the giver)' : '') : null) + rec('Source', g.from_re ? 'offline (from RE)' : 'online' + (g.source ? ' · link tag ' + g.source : ''))
     + rec('Donor record', g.has_donor ? (g.re_id ? 'RE ' + g.re_id : 'linked') : 'not linked')
     + rec('Date', when(g.created_at)) + rec('In RE', g.from_re ? 'came from RE' : g.is_test ? 'test gift' : g.re_synced_at ? 'imported ' + when(g.re_synced_at) : 'not yet')
     + `<div style="grid-column:1/-1">${rec('Transaction ID', g.transaction_id)}</div>`;
