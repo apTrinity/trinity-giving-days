@@ -452,6 +452,59 @@
         <button class="btn" id="s-save">Save settings</button>
         <div class="err" id="s-error"></div>
       </div>
+
+      <!-- The "Giving Days has ended" page (giving-days-ended.js). Saved on its own so the settings above are never held up by it. -->
+      <div class="head-row" style="margin-top:34px;max-width:780px"><h2>After Giving Days page</h2><a class="btn ghost" href="/ended" target="_blank" rel="noopener">Preview ↗</a></div>
+      <div class="card" style="max-width:780px">
+        <p class="hint" style="margin:0 0 16px">What visitors see once Giving Days is over: the video, the final totals and a button that opens the same gift form (email lookup and personal links still work). Challenges, leaderboards and the donor wall are taken off. Put <b>*stars*</b> around words to highlight them. <b>Preview</b> shows the saved version, whatever the date.</p>
+        <div class="field">
+          <label>When it appears</label>
+          <label class="check"><input type="radio" name="e-mode" value="auto"><span>Automatically at the end time (<span id="e-endtime">the end time above</span>)</span></label>
+          <label class="check" style="margin-top:6px"><input type="radio" name="e-mode" value="off"><span>Not yet: keep the Giving Days page up</span></label>
+        </div>
+        <div class="field"><label for="e-header_sub">Line under the title at the top</label><input type="text" id="e-header_sub" maxlength="80"></div>
+
+        <div class="gf-sec" style="margin-top:22px">Video</div>
+        <div class="field"><label for="e-video_url">Vimeo video link</label><input type="url" id="e-video_url" placeholder="Blank = the campaign video above">
+          <p class="hint" style="margin-top:5px">Use the video's share link. Vimeo must allow it to play on giving.trinityschoolnyc.org (or anywhere).</p></div>
+        <div class="field"><label for="e-card_image">Title card image (shown before the video plays)</label><input type="text" id="e-card_image" placeholder="/thank-you-card.jpg">
+          <p class="hint" style="margin-top:5px">A wide 16:9 picture. Either a file on this site (like /thank-you-card.jpg) or an https:// link to an image.</p></div>
+        <div class="grid2">
+          <div class="field"><label for="e-video_title">Caption on the video</label><input type="text" id="e-video_title" maxlength="80"></div>
+          <div class="field"><label for="e-video_sub">Second caption line</label><input type="text" id="e-video_sub" maxlength="80"></div>
+        </div>
+
+        <div class="gf-sec" style="margin-top:22px">Thank-you panel (next to the video)</div>
+        <div class="grid2">
+          <div class="field"><label for="e-kicker">Small line at the top</label><input type="text" id="e-kicker" maxlength="60"></div>
+          <div class="field"><label for="e-headline">Headline</label><input type="text" id="e-headline" maxlength="80"></div>
+        </div>
+        <div class="field">
+          <label class="check"><input type="checkbox" id="e-show_totals"> Show the final totals (donors and dollars raised)</label>
+          <div class="grid2" style="margin-top:8px">
+            <div class="field" style="margin:0"><label for="e-count_label">Word after the donor count</label><input type="text" id="e-count_label" maxlength="30"></div>
+            <div class="field" style="margin:0"><label for="e-raised_label">Words after the dollars</label><input type="text" id="e-raised_label" maxlength="60"></div>
+          </div>
+        </div>
+        <div class="field"><label for="e-body">Message</label><textarea id="e-body" maxlength="300" rows="2"></textarea></div>
+        <div class="grid2">
+          <div class="field"><label for="e-button">Button</label><input type="text" id="e-button" maxlength="40"></div>
+          <div class="field"><label for="e-form_title">Gift form title</label><input type="text" id="e-form_title" maxlength="60"></div>
+        </div>
+        <div class="field"><label for="e-note">Small note under the button</label><input type="text" id="e-note" maxlength="160"></div>
+
+        <div class="gf-sec" style="margin-top:22px">Thank-you section (below)</div>
+        <div class="field"><label class="check"><input type="checkbox" id="e-thanks_show"> Show this section</label></div>
+        <div class="field"><label for="e-thanks_heading">Heading</label><input type="text" id="e-thanks_heading" maxlength="80"></div>
+        <div class="field"><label for="e-thanks_body">Text</label><textarea id="e-thanks_body" maxlength="600" rows="3"></textarea></div>
+        <div class="field">
+          <label>Numbers (up to three; leave a row blank to hide it)</label>
+          <div id="e-stats" style="display:grid;grid-template-columns:160px 1fr;gap:8px 12px"></div>
+          <p class="hint" style="margin-top:6px">Type a number yourself (like 41%) or use <b>{gifts}</b>, <b>{donors}</b>, <b>{raised}</b> or <b>{classes}</b> (alumni classes with at least one donor) for the live totals.</p>
+        </div>
+        <button class="btn" id="e-save">Save After Giving Days page</button>
+        <div class="err" id="e-error"></div>
+      </div>
     </section>
   </main>
 
@@ -777,7 +830,8 @@ $('f-save').onclick = async () => {
 // ── Settings ──
 async function loadSettings() {
   try {
-    const { settings: s } = await api('GET', '/api/admin/gd/settings');
+    const { settings: s, endedDefaults } = await api('GET', '/api/admin/gd/settings');
+    fillEnded(s, endedDefaults);
     $('s-goal').value = s.goal_donors; $('s-start').value = isoToET(s.starts_at); $('s-end').value = isoToET(s.ends_at); $('s-video').value = s.video_url || '';
     $('s-from').value = isoToET(s.gifts_count_from); $('s-testcount').checked = !!s.test_gifts_count; testCountsOn = !!s.test_gifts_count; countBanner();
     $('s-ask-on').checked = s.ask_personalize !== false; $('s-ask-steps').value = s.ask_steps || 2; queuePreview();
@@ -794,6 +848,34 @@ $('s-save').onclick = async () => {
     testCountsOn = $('s-testcount').checked; countBanner();
     toast('Settings saved');
     loadGifts(); loadChallenges();
+  } catch (e) { err.textContent = e.message; err.style.display = 'block'; }
+  btn.disabled = false;
+};
+
+// ── After Giving Days page (giving-days-ended.js) ──
+const E_TEXT = ['header_sub', 'video_url', 'card_image', 'video_title', 'video_sub', 'kicker', 'headline', 'count_label', 'raised_label', 'body', 'button', 'form_title', 'note', 'thanks_heading', 'thanks_body'];
+let endedMissing = false;
+function fillEnded(s, defaults) {
+  endedMissing = !('ended_page' in s);   // sql/gd-25 not run yet
+  const e = { ...(defaults || {}), ...(s.ended_page || {}) };
+  E_TEXT.forEach(k => { $('e-' + k).value = e[k] || ''; });
+  document.querySelector(`input[name=e-mode][value=${e.mode === 'off' ? 'off' : 'auto'}]`).checked = true;
+  $('e-show_totals').checked = e.show_totals !== false; $('e-thanks_show').checked = e.thanks_show !== false;
+  const stats = (e.stats || []).concat([{}, {}, {}]).slice(0, 3);
+  $('e-stats').innerHTML = stats.map((x, i) => `<input type="text" id="e-sv${i}" maxlength="20" placeholder="Number" aria-label="Number ${i + 1}"><input type="text" id="e-sl${i}" maxlength="40" placeholder="Label" aria-label="Label for number ${i + 1}">`).join('');
+  stats.forEach((x, i) => { $('e-sv' + i).value = x.value || ''; $('e-sl' + i).value = x.label || ''; });
+  $('e-endtime').textContent = s.ends_at ? new Date(s.ends_at).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET' : 'the end time above';
+  if (endedMissing) { const el = $('e-error'); el.textContent = 'Saving this section needs a one-time database update first: run sql/gd-25-ended-page.sql in Supabase. Until then the page uses the wording shown here.'; el.style.display = 'block'; }
+}
+$('e-save').onclick = async () => {
+  const btn = $('e-save'), err = $('e-error'); err.style.display = 'none'; btn.disabled = true;
+  const page = { mode: document.querySelector('input[name=e-mode]:checked').value, show_totals: $('e-show_totals').checked, thanks_show: $('e-thanks_show').checked,
+    stats: [0, 1, 2].map(i => ({ value: $('e-sv' + i).value, label: $('e-sl' + i).value })) };
+  E_TEXT.forEach(k => { page[k] = $('e-' + k).value; });
+  try {
+    await api('PUT', '/api/admin/gd/settings', { ended_page: page });
+    endedMissing = false;
+    toast('After Giving Days page saved');
   } catch (e) { err.textContent = e.message; err.style.display = 'block'; }
   btn.disabled = false;
 };

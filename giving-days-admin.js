@@ -177,6 +177,11 @@ function cleanSettings(body) {
       out.gifts_count_from = d;
     }
   }
+  if (Object.prototype.hasOwnProperty.call(b, 'ended_page')) {   // the "Giving Days has ended" page (giving-days-ended.js, sql/gd-25)
+    const { value, error } = require('./giving-days-ended').clean(b.ended_page);
+    if (error) return { error };
+    out.ended_page = value;
+  }
   // `mode` is intentionally not editable here: test/live stays locked in server.js (GD_LIVE_ALLOWED).
   return { row: out };
 }
@@ -243,7 +248,7 @@ module.exports = function mountGivingDaysAdmin(app, { supabase, requireAdmin }) 
     try {
       const { data, error } = await supabase.from('gd_settings').select('*').eq('id', 1).single();
       if (error) throw error;
-      res.json({ settings: data, descMax: DESC_MAX });
+      res.json({ settings: data, descMax: DESC_MAX, endedDefaults: require('./giving-days-ended').DEFAULTS });
     } catch (err) { fail(res, err); }
   });
 
@@ -260,7 +265,9 @@ module.exports = function mountGivingDaysAdmin(app, { supabase, requireAdmin }) 
       }
       const { data, error } = await supabase.from('gd_settings')
         .update({ ...row, updated_at: new Date().toISOString() }).eq('id', 1).select().single();
+      if (error && (error.code === '42703' || error.code === 'PGRST204') && row.ended_page) return res.status(400).json({ error: 'The After Giving Days page needs a database update first (sql/gd-25-ended-page.sql). Nothing was saved.' });
       if (error) throw error;
+      require('./giving-days-ended')(supabase).forget();   // the public page picks up the change right away
       res.json({ settings: data });
     } catch (err) { fail(res, err); }
   });

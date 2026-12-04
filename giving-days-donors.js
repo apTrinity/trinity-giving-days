@@ -109,6 +109,7 @@ const isLeadership = code => /^\s*(new family\s*-\s*)?1[ab]\b/i.test(String(code
 
 module.exports = function mountGivingDaysDonors(app, { supabase, loadCampaign, audiences }) {
   const shield = require('./giving-days-shield')(supabase);
+  const ended = require('./giving-days-ended')(supabase);
   const pageFile = path.join(__dirname, 'public', 'giving-days-v2.html');
 
   // The page file with the campaign (and, for a personal link, the visitor) written into it, so
@@ -119,8 +120,22 @@ module.exports = function mountGivingDaysDonors(app, { supabase, loadCampaign, a
     let html = fs.readFileSync(pageFile, 'utf8');
     const shieldAt = await shield.activeFor(req, opts);
     if (shieldAt) persona = null;
+    // After the campaign (giving-days-ended.js): the thank-you page. Not while the teaser is up, not on /preview (staff keep the full page).
+    const endedCfg = shieldAt || (opts && opts.bypass) ? null : await ended.activeFor(req, { force: !!(opts && opts.ended) });
     const data = {};
-    if (!shieldAt) { try { data.campaign = await loadCampaign(); } catch (err) { console.error('giving-days page campaign:', err.message); } }
+    let totals = null;
+    if (!shieldAt) {
+      try {
+        const campaign = await loadCampaign();
+        if (endedCfg) {   // the ended page shows only the final totals, not the campaign data
+          // Same one total as the live page: gift dollars plus every unlocked challenge prize and matched dollar so far.
+          const unlocked = ((campaign.challenges) || []).reduce((t, c) => t + (c.mystery ? 0 : c.kind === 'match' ? Number(c.current_value) : Number(c.current_value) >= Number(c.target) ? Number(c.prize || 0) : 0), 0);
+          // classes: alumni classes with at least one donor (the {classes} number on the thank-you section).
+          totals = campaign.progress ? { ...campaign.progress, raised: Math.round(campaign.progress.raised + unlocked), classes: Object.keys((campaign.wall && campaign.wall.classes) || {}).length } : null;
+        }
+        else data.campaign = campaign;
+      } catch (err) { console.error('giving-days page campaign:', err.message); }
+    }
     let known = null;   // null: nobody was looked up; false: a code was tried and is not a donor
     let auds = [];
     // While the teaser is up the audience texts are loaded only for a personal-link visitor (to work out their own message), never shipped to the page.
@@ -157,6 +172,7 @@ module.exports = function mountGivingDaysDonors(app, { supabase, loadCampaign, a
     }
     html = html.replace('<!--GD_DATA-->', `<script>window.__GD = ${safeJson(data)};</script>`);
     if (shieldAt) html = shield.apply(html, shieldAt);
+    else if (endedCfg) html = ended.apply(html, endedCfg, totals);
     return { html, known };
   }
 
@@ -229,6 +245,15 @@ module.exports = function mountGivingDaysDonors(app, { supabase, loadCampaign, a
   app.get('/prelaunch', async (req, res) => {
     const html = (await renderPage(req, null, null, { force: true })).html;
     send(res, req.query.clean === '1' ? cleanTeaser(html) : html);
+  });
+
+  // Preview of the "Giving Days has ended" page, shown whatever the date (the admin's Preview button). ?t=<code> previews a personal link.
+  app.get('/ended', async (req, res) => {
+    const t = typeof req.query.t === 'string' && TOKEN_RE.test(req.query.t) ? req.query.t : null;
+    const id = visitorId(req);
+    const { html, known } = await renderPage(req, t && !blocked(id) ? t : null, null, { ended: true });
+    if (known === false) recordMiss(id);
+    send(res, html);
   });
 
   // The front door, giving.trinityschoolnyc.org: the clean teaser until the launch time, then the Giving Days page.
