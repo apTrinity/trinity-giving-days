@@ -995,9 +995,9 @@ main:focus, #gm-thanks-title:focus { outline: none; }
 <!--SHIELD:BODY-->
   <section class="hero" aria-label="Giving Days progress">
     <div class="frame">
-      <div class="video-frame" id="video-frame" data-vimeo="1252032102" role="button" tabindex="0" aria-label="Play video: Trinity Giving Days! 200 More Gifts will unlock another $100,000!">
+      <div class="video-frame" id="video-frame" data-vimeo="1252684891" role="button" tabindex="0" aria-label="Play video: Trinity Giving Days: Where does Real Life Happen?">
         <div class="video-play"></div>
-        <div class="video-cap"><b>200 More Gifts Unlock Another $100,000!</b>Trinity Giving Days · 0:47</div>
+        <div class="video-cap"><b>Where Does Real Life Happen?</b>Trinity Giving Days · 0:53</div>
       </div>
 
       <div class="prog">
@@ -1187,7 +1187,8 @@ function renderDay() {
   if (!lab || !pips || !st.starts_at || !st.ends_at) return;
   const tz = st.timezone || 'America/New_York', ymd = d => new Date(d).toLocaleDateString('en-CA', { timeZone: tz });   // YYYY-MM-DD
   const dayNo = d => Math.round(Date.parse(ymd(d) + 'T00:00:00Z') / 86400000);
-  const total = Math.min(10, Math.max(1, dayNo(st.ends_at) - dayNo(st.starts_at) + 1)), n = dayNo(Date.now()) - dayNo(st.starts_at) + 1;
+  // The end is an instant (usually midnight after the last day), so count the moment just before it: otherwise 12/5 00:00 adds a phantom sixth day.
+  const total = Math.min(10, Math.max(1, dayNo(Date.parse(st.ends_at) - 1) - dayNo(st.starts_at) + 1)), n = dayNo(Date.now()) - dayNo(st.starts_at) + 1;
   const wd = new Date(Date.now()).toLocaleDateString('en-US', { timeZone: tz, weekday: 'long' });
   lab.textContent = n < 1 ? 'Giving Days begin soon' : n > total ? 'Giving Days complete · thank you' : `Day ${n} · ${wd}`;
   pips.innerHTML = Array.from({ length: total }, (_, i) => `<i class="${n > total || i < n - 1 ? 'done' : i === n - 1 ? 'now' : ''}"></i>`).join('');
@@ -1655,7 +1656,7 @@ const vf = document.getElementById('video-frame');
 function playVideo() {
   if (vf.classList.contains('playing')) return;
   vf.classList.add('playing');
-  vf.insertAdjacentHTML('beforeend', `<iframe src="https://player.vimeo.com/video/${vf.dataset.vimeo}?autoplay=1&dnt=1&title=0&byline=0&portrait=0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="Trinity Giving Days! 200 More Gifts will unlock another $100,000!"></iframe>`);
+  vf.insertAdjacentHTML('beforeend', `<iframe src="https://player.vimeo.com/video/${vf.dataset.vimeo}?autoplay=1&dnt=1&title=0&byline=0&portrait=0" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen title="Trinity Giving Days: Where does Real Life Happen?"></iframe>`);
 }
 vf.addEventListener('click', playVideo);
 vf.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); playVideo(); } });
@@ -1902,7 +1903,7 @@ function gmWho() {
 function gmCounts() {
   const el = $gm('gm-counts');
   const who = gmWho();
-  const hits = C.filter(c => c.rule && !c.soon && qual(c.rule, who));
+  const hits = C.filter(c => c.rule && !c.soon && !isDone(c) && qual(c.rule, who));   // a challenge or match that is already met no longer takes this gift
   el.hidden = !hits.length;
   if (!hits.length) return;
   const names = hits.map(c => `<b>${c.name}</b>`), n = names.length;
