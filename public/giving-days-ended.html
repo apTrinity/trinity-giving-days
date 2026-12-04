@@ -4,6 +4,8 @@
 .ended-card { background-image: url('/thank-you-card.jpg'); }
 .ended-card::before { background: linear-gradient(transparent 62%, rgba(2,25,59,.72)); }
 .ended-card .video-cap { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.4); }
+/* Once the video plays, the title card goes: black around the player (the card is set inline, so this needs !important) */
+.ended-card.playing { background-image: none !important; background-color: #000; }
 .prog.ended { gap: 14px; justify-content: center; }
 .ended .prog-day { justify-content: center; }
 .ended .e-h { font: 600 28px/1.2 'Lora', serif; text-align: center; margin: 2px 0 0; }
