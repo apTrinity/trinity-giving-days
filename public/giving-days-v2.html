@@ -764,6 +764,16 @@ html, body { font-family: 'Open Sans', sans-serif; color: var(--ink); background
 .pn-cap { font-size: 16px; color: rgba(255,255,255,.8); } .pn-cap b { color: #fff; }
 .pn-goal { font-size: 14px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: rgba(255,255,255,.7); margin-top: 8px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.16); width: 100%; max-width: 320px; }
 .pn-goal b { display: block; font-family: 'Lora', serif; font-size: 34px; font-weight: 700; letter-spacing: 0; text-transform: none; color: #fff; line-height: 1.1; font-variant-numeric: tabular-nums; margin-bottom: 2px; }
+.pn.done .pn-h { color: var(--trinity-yellow); -webkit-text-fill-color: var(--trinity-yellow); background: none; animation: none; }
+.pn.done .pn-prize { color: var(--trinity-yellow); }
+.pn-lock.unlocked .shackle { animation: pn-unlock .9s cubic-bezier(.3,1.4,.5,1) forwards; }
+@keyframes pn-unlock { from { transform: none; } to { transform: translateY(-6px) rotate(-30deg); } }
+.pn-lock.unlocked .spark { animation: pn-twinkle 3.2s ease-in-out infinite; opacity: 1; }
+.pn-lock.unlocked .stars path { transform-box: fill-box; transform-origin: center; opacity: 0; animation: pn-pop 1.2s ease-out .3s forwards, pn-twinkle 3.2s ease-in-out 1.6s infinite; }
+.pn-lock.unlocked .stars .st2 { animation-delay: .5s, 2s; } .pn-lock.unlocked .stars .st3 { animation-delay: .7s, 2.4s; }
+@keyframes pn-pop { 0% { opacity: 0; transform: scale(.2); } 40% { opacity: 1; transform: scale(1.3); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes pn-twinkle { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.75); } }
+@media (prefers-reduced-motion: reduce) { .pn-lock.unlocked .shackle { animation: none; transform: translateY(-6px) rotate(-30deg); } .pn-lock.unlocked .spark, .pn-lock.unlocked .stars path { animation: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .pn-lock .shackle, .pn-lock .spark, .pn-h { animation: none; } .pn-h { color: var(--trinity-yellow); -webkit-text-fill-color: var(--trinity-yellow); background: none; } }
 @media (max-width: 860px) { .prog.hasnew { display: flex; flex-direction: column; } .prog.hasnew .prog-day { align-self: stretch; } .pn { flex-direction: column; } .pn-prize { font-size: 54px; } .pn-lock { width: 66px; height: 77px; } .pn-rule { font-size: 16px; } }
 /* Goal-met label: sits above the seal (never on it) once the goal is reached */
@@ -1734,19 +1744,40 @@ function applyHero(camp) {
   if (camp && camp.progress) { heroDonors = camp.progress.gifts != null ? camp.progress.gifts : camp.progress.donors; heroRaised = camp.progress.raised; }
 }
 applyHero(GD.campaign);
+// The "bonus" for the hero panel: the latest gift-count challenge, once every gift-count goal before it has been met.
+const bonusOf = () => {
+  const g = C.filter(c => c.gifts && !c.mystery && !c.soon);
+  return g.length > 1 && g.slice(0, -1).every(isDone) ? g[g.length - 1] : null;
+};
+const LOCK_SVG = (open) => `<svg class="pn-lock${open ? ' unlocked' : ''}" viewBox="-8 -14 64 74" aria-hidden="true"><path class="shackle" d="M14 26V17a10 10 0 0 1 20 0v9" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><rect x="6" y="25" width="36" height="27" rx="4" fill="currentColor"/><circle cx="24" cy="36" r="3.6" fill="#02193B"/><rect x="22.2" y="37" width="3.6" height="9" rx="1.6" fill="#02193B"/><g class="spark" fill="currentColor"><path d="M43 6l1.6 4 4 1.6-4 1.6L43 17l-1.6-3.8-4-1.6 4-1.6z"/></g>${open ? '<g class="stars" fill="currentColor"><path class="st1" d="M-4 8l1.4 3.4 3.4 1.4-3.4 1.4L-4 17.6l-1.4-3.4-3.4-1.4 3.4-1.4z"/><path class="st2" d="M52 30l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z"/><path class="st3" d="M-2 -6l1.2 3 3 1.2-3 1.2-1.2 3-1.2-3-3-1.2 3-1.2z"/></g>' : ''}</svg>`;
 function renderHeroNew() {
   const el = document.getElementById('hero-new'), prog = document.querySelector('.prog'); if (!el || !prog) return;
-  const c = leadOf();
-  if (!isNewLead(c)) { prog.classList.remove('hasnew'); el.innerHTML = ''; return; }
-  const w = Math.min(c.cur / c.target, 1) * 100;
-  el.innerHTML = `<svg class="pn-lock" viewBox="-8 -14 64 74" aria-hidden="true"><path class="shackle" d="M14 26V17a10 10 0 0 1 20 0v9" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><rect x="6" y="25" width="36" height="27" rx="4" fill="currentColor"/><circle cx="24" cy="36" r="3.6" fill="#02193B"/><rect x="22.2" y="37" width="3.6" height="9" rx="1.6" fill="#02193B"/><g class="spark" fill="currentColor"><path d="M43 6l1.6 4 4 1.6-4 1.6L43 17l-1.6-3.8-4-1.6 4-1.6z"/></g></svg>
-    <div class="pn-h">New bonus challenge</div>
-    <div class="pn-prize">${$(c.prize)}</div>
-    <div class="pn-rule">When we receive <b>${c.target} more new gifts</b></div>
-    <div class="pn-bar"><i style="width:${w}%"></i></div>
-    <div class="pn-cap"><b>${c.cur} of ${c.target}</b> · ${Math.max(c.target - c.cur, 0)} to go</div>
-    <div class="pn-goal"><b>${fmt$(raisedTotal())}</b>raised so far</div>`;
-  el.setAttribute('aria-label', `New bonus challenge: ${$(c.prize)} when we receive ${c.target} more new gifts. ${c.cur} of ${c.target} so far. Show details.`);
+  const c = bonusOf();
+  if (!c) { prog.classList.remove('hasnew'); el.innerHTML = ''; return; }
+  const done = isDone(c), w = Math.min(c.cur / c.target, 1) * 100;
+  const raised = `<div class="pn-goal"><b>${fmt$(Math.round(heroRaised))}</b>raised so far</div>`;
+  if (done) {   // stays up for good once the bonus is unlocked
+    const html = `${LOCK_SVG(true)}
+      <div class="pn-h">Bonus unlocked!</div>
+      <div class="pn-prize">${$(c.prize)}</div>
+      <div class="pn-rule">Thank you. <b>${c.target} more new gifts</b> unlocked it.</div>
+      <div class="pn-bar"><i style="width:100%"></i></div>
+      ${raised}`;
+    if (el.dataset.state !== 'done') { el.innerHTML = html; el.dataset.state = 'done'; }
+    else { const g = el.querySelector('.pn-goal'); if (g) g.outerHTML = raised; }   // keep the animation from replaying on each refresh
+    el.classList.add('done');
+    el.setAttribute('aria-label', `Bonus unlocked: ${$(c.prize)} unlocked by ${c.target} more new gifts. Show details.`);
+  } else {
+    el.classList.remove('done'); el.dataset.state = 'open';
+    el.innerHTML = `${LOCK_SVG(false)}
+      <div class="pn-h">New bonus challenge</div>
+      <div class="pn-prize">${$(c.prize)}</div>
+      <div class="pn-rule">When we receive <b>${c.target} more new gifts</b></div>
+      <div class="pn-bar"><i style="width:${w}%"></i></div>
+      <div class="pn-cap"><b>${c.cur} of ${c.target}</b> · ${Math.max(c.target - c.cur, 0)} to go</div>
+      ${raised}`;
+    el.setAttribute('aria-label', `New bonus challenge: ${$(c.prize)} when we receive ${c.target} more new gifts. ${c.cur} of ${c.target} so far. Show details.`);
+  }
   prog.classList.add('hasnew');
 }
 const heroNewGo = () => { const ch = document.getElementById('chal'); if (ch) ch.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
