@@ -134,9 +134,9 @@ function drawBase(o, ended, W, H, k) {
   return cv;
 }
 
-function drawFrame(base, o, p, W, H, k) {
+function drawFrame(c, base, o, p, W, H, k) {   // `c` is one canvas context reused for every frame (a fresh canvas per frame piled up hundreds of MB)
   const C = o.colors, L = layout(o);
-  const cv = createCanvas(W, H), c = cv.getContext('2d');
+  c.setTransform(1, 0, 0, 1, 0, 0);
   c.drawImage(base, 0, 0);
   c.scale(k, k);
   c.fillStyle = col(C.num); c.font = o.sans ? 'bold 52px "Open Sans"' : 'bold 56px Lora'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
@@ -145,19 +145,20 @@ function drawFrame(base, o, p, W, H, k) {
   return c.getImageData(0, 0, W, H).data;
 }
 
-function build(o, nowMs) {
+async function build(o, nowMs) {
   loadFonts();
   const k = S * o.w / BASE_W, W = Math.round(BASE_W * k), H = Math.round(BASE_H * k);
   const ended = o.endMs - nowMs <= 0;
   const base = drawBase(o, ended, W, H, k);
   const gif = GIFEncoder();
   const nFrames = (ended || !o.anim) ? 1 : FRAMES;
-  const frames = [];
-  for (let i = 0; i < nFrames; i++) frames.push(drawFrame(base, o, parts(o.endMs - (nowMs + i * 1000)), W, H, k));
-  const pal = quantize(frames[0], 63); pal.push([255, 0, 255]);   // last entry is the "see-through" colour for unchanged pixels
-  const TI = pal.length - 1;
-  let prev = null;
-  frames.forEach(d => {
+  // One frame at a time: draw it, turn it into palette indexes, write it, let go of it. (Holding all 60 full-size frames at once
+  // took about 400 MB per picture and ran the 512 MB server out of memory on 12/4.)
+  const cv = createCanvas(W, H), ctx = cv.getContext('2d');
+  let pal = null, TI = 0, prev = null;
+  for (let i = 0; i < nFrames; i++) {
+    const d = drawFrame(ctx, base, o, parts(o.endMs - (nowMs + i * 1000)), W, H, k);
+    if (!pal) { pal = quantize(d, 63); pal.push([255, 0, 255]); TI = pal.length - 1; }   // last entry is the "see-through" colour for unchanged pixels
     const idx = applyPalette(d, pal);
     let out = idx;
     if (prev) { out = new Uint8Array(idx.length); for (let j = 0; j < idx.length; j++) out[j] = idx[j] === prev[j] ? TI : idx[j]; }
@@ -165,15 +166,18 @@ function build(o, nowMs) {
       ? { palette: pal, delay: 1000, transparent: true, transparentIndex: TI, dispose: 1 }
       : { palette: pal, delay: 1000, repeat: nFrames > 1 ? 0 : -1, dispose: 1 });
     prev = idx;
-  });
+    if (i % 4 === 3) await new Promise(r => setImmediate(r));   // let Node release the finished frames' pixel memory (it only does so between turns of the event loop)
+  }
   gif.finish();
   return Buffer.from(gif.bytes());
 }
 
 const cache = new Map();   // key -> buffer
+const building = new Map();   // key -> promise: everyone asking for the same picture at once shares one build
+let queue = Promise.resolve();   // pictures are built one at a time, so a burst of different ones cannot pile up in memory together
 
 module.exports = function mountCountdown(app) {
-  app.get('/countdown.gif', (req, res) => {
+  app.get('/countdown.gif', async (req, res) => {
     try {
       const o = parseOptions(req.query);
       const now = Date.now();
@@ -181,7 +185,14 @@ module.exports = function mountCountdown(app) {
       const key = JSON.stringify([o, slot]);
       let buf = cache.get(key);
       if (!buf) {
-        buf = build(o, slot * 15000);
+        let p = building.get(key);
+        if (!p) {
+          p = queue.then(() => build(o, slot * 15000));
+          queue = p.catch(() => {});
+          building.set(key, p);
+          p.then(() => building.delete(key), () => building.delete(key));
+        }
+        buf = await p;
         cache.set(key, buf);
         if (cache.size > 24) cache.delete(cache.keys().next().value);
       }
