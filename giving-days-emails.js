@@ -29,6 +29,12 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const money = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const when = d => new Date(d || Date.now()).toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York', timeZoneName: 'short' });
 
+// The Trinity Fund (fiscal) year of a gift, by its New York date: July 1 – June 30, e.g. "2026–2027".
+function fundYear(d) {
+  const [y, m] = new Date(d || Date.now()).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }).split('-').map(Number);
+  return m >= 7 ? `${y}–${y + 1}` : `${y - 1}–${y}`;
+}
+
 const TAG_LABEL = { alumni: 'Alumni', current_parent: 'Current parent', parent_of_alumni: 'Parent of alumni', faculty: 'Faculty / staff', grandparent: 'Grandparent', friend: 'Friend of Trinity', new_family: 'New family', alumna: 'Alumna' };
 function connections(g) {
   const out = [];
@@ -162,6 +168,15 @@ function renderConfirmation(g, p) {
     <h1 style="margin:${after ? 4 : 22}px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:1.25;font-weight:bold;color:#02193B;">Thank you, <span style="border-bottom:5px solid #FCB104;">${first}</span>.</h1>
   </div>
   <div style="padding:18px 32px 6px;font-size:16px;line-height:1.7;background-color:#ffffff;">
+    ${after ? `
+      <p style="margin:0 0 16px;color:#444;">Thank you for your gift of <strong style="color:#02193B;">${amount}</strong> to the ${fundYear(g.created_at)} Trinity Fund. Your generosity means a great deal to our school and helps us continue to provide the very best education for our students.</p>
+      ${society}
+      ${audienceCard(p.audience)}
+      <p style="margin:0 0 16px;color:#444;">Should you have any questions or need assistance regarding your gift, please don't hesitate to contact us at <a href="mailto:trinityfund@trinityschoolnyc.org" style="color:#02193B;">trinityfund@trinityschoolnyc.org</a>.</p>
+      <p style="margin:0 0 16px;color:#444;">Again, thank you so much for your support.</p>
+      <p style="margin:0 0 4px;color:#444;">Gratefully,</p>
+      <p style="margin:0 0 26px;color:#02193B;font-weight:bold;">Oz, Francie, Abigail, Li-An, Migdalia, Philip, Sarah and Andrew<br><span style="font-weight:normal;color:#787878;">Trinity School Advancement Office</span></p>
+    ` : `
     <p style="margin:0 0 16px;color:#444;">Thank you for your gift of <strong style="color:#02193B;">${amount}</strong> to the Trinity Fund${after ? '' : ' during Trinity Giving Days'}. Every gift, at every level, supports Trinity students and teachers, and your support means a great deal to our whole community.</p>
     ${society}
     ${audienceCard(p.audience)}${impactCard(p)}
@@ -169,6 +184,7 @@ function renderConfirmation(g, p) {
     <p style="margin:0 0 16px;color:#444;">If you have any questions about your gift, please write to us at <a href="mailto:trinityfund@trinityschoolnyc.org" style="color:#02193B;">trinityfund@trinityschoolnyc.org</a>.</p>
     <p style="margin:0 0 4px;color:#444;">With gratitude,</p>
     <p style="margin:0 0 26px;color:#02193B;font-weight:bold;">Oz, Francie, Abigail, Li-An, Philip, Andrew, Migdalia, Sarah, and Isabel<br><span style="font-weight:normal;color:#787878;">Trinity School Advancement Office</span></p>
+    `}
   </div>
   <!-- Gift card: white with a yellow top edge, like the page's cards -->
   <div style="padding:0 32px 22px;background-color:#ffffff;">
