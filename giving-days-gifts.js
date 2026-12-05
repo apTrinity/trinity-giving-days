@@ -28,6 +28,14 @@ function fromAffiliations(list) {
 }
 
 module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, skyRequest, isLive, loadCampaign, audiences }) {
+  // True once the campaign's end time (gd_settings.ends_at) has passed. Unknown (no campaign, read failed) = false,
+  // so the email falls back to the Giving Days wording rather than guessing.
+  async function afterCampaign() {
+    try {
+      const c = loadCampaign ? await loadCampaign() : null, end = c && c.settings && c.settings.ends_at;
+      return !!end && Date.now() >= new Date(end).getTime();
+    } catch (err) { console.error('[GD] end-time check for the emails failed:', err.message || err); return false; }
+  }
   const fail = (res, err, status = 500) => {
     console.error('giving-days-gifts:', err.message || err);
     res.status(status).json({ error: status === 500 ? 'Something went wrong. Please try again.' : err.message });
@@ -151,6 +159,7 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
           donor = r.data;
         }
         const gift = { ...row, ...(match || {}), id: data.id, created_at: new Date().toISOString() };
+        gift.after_campaign = await afterCampaign();   // after Giving Days: the emails use Trinity Fund wording
         // Personal touches: the donor's audience text (reunion, senior parents, ...), the challenges they count toward, where their class stands.
         let personal = null;
         try {
@@ -172,7 +181,7 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
       return;
     } catch (err) {
       console.error('[GD] UNRECORDED GIFT (payment captured, database write failed):', JSON.stringify(row), err.message || err);
-      try { await sendUnrecordedGiftAlert({ ...row, ...(match || {}), created_at: new Date().toISOString() }); } catch (mailErr) { console.error('[GD] alert email failed:', mailErr.message || mailErr); }
+      try { await sendUnrecordedGiftAlert({ ...row, ...(match || {}), created_at: new Date().toISOString(), after_campaign: await afterCampaign() }); } catch (mailErr) { console.error('[GD] alert email failed:', mailErr.message || mailErr); }
       return res.json({ success: true, gift_id: null });
     }
   });

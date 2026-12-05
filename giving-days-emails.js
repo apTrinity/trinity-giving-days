@@ -29,6 +29,12 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const money = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const when = d => new Date(d || Date.now()).toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York', timeZoneName: 'short' });
 
+// The tax year and Trinity Fund (fiscal) year of a gift, by its New York date. The fiscal year runs July 1 – June 30.
+function giftYears(d) {
+  const [y, m] = new Date(d || Date.now()).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }).split('-').map(Number);
+  return { tax: y, fy: m >= 7 ? `${y}–${y + 1}` : `${y - 1}–${y}` };
+}
+
 const TAG_LABEL = { alumni: 'Alumni', current_parent: 'Current parent', parent_of_alumni: 'Parent of alumni', faculty: 'Faculty / staff', grandparent: 'Grandparent', friend: 'Friend of Trinity', new_family: 'New family', alumna: 'Alumna' };
 function connections(g) {
   const out = [];
@@ -60,6 +66,7 @@ function buildPersonalization(gift, profile, deps) {
     if (a) out.audience = { heading: fillText(a.heading, profile), body: fillText(a.body, profile) };
   }
   if (!campaign || !campaign.settings || Date.now() < new Date(campaign.settings.starts_at).getTime()) return out;
+  if (gift.after_campaign) return out;   // after Giving Days: late gifts don't count toward challenges or class/grade totals
   const at = new Date(gift.created_at || Date.now()).getTime();
   for (const c of campaign.challenges || []) {
     if (!qualifies(c, profile)) continue;
@@ -121,6 +128,7 @@ const impactCard = p => {
 function renderConfirmation(g, p) {
   p = p || {};
   const amount = money(g.amount), first = esc(g.first_name || 'friend');
+  const after = !!g.after_campaign, yrs = giftYears(g.created_at);   // after Giving Days: Trinity Fund wording
   const society = Number(g.amount) >= 1709
     ? `<p style="margin:0 0 16px;color:#444;">Gifts of $1,709 or more are recognized in the <strong style="color:#02193B;">1709 Society</strong>, and we are delighted to have you among its members.</p>` : '';
   const test = g.is_test
@@ -149,21 +157,23 @@ function renderConfirmation(g, p) {
     <table cellpadding="0" cellspacing="0" align="center" style="border-collapse:collapse;"><tr>
       <td style="padding-right:12px;vertical-align:middle;"><img src="${SITE}/seal-reverse.png" alt="" width="32" height="34" style="display:block;"></td>
       <td style="vertical-align:middle;text-align:left;line-height:1.2;">
-        <div style="font-family:Georgia,'Times New Roman',serif;font-size:19px;font-weight:bold;color:#ffffff;">Trinity <em style="color:#FCB104;">Giving Days</em></div>
-        <div style="font-family:Arial,sans-serif;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#ffffff;margin-top:3px;">November 30 &ndash; December 4, 2026</div>
+        <div style="font-family:Georgia,'Times New Roman',serif;font-size:19px;font-weight:bold;color:#ffffff;">Trinity <em style="color:#FCB104;">${after ? 'Fund' : 'Giving Days'}</em></div>
+        <div style="font-family:Arial,sans-serif;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#ffffff;margin-top:3px;">${after ? 'Trinity School &middot; New York' : 'November 30 &ndash; December 4, 2026'}</div>
       </td>
     </tr></table>
   </div>
   <!-- Main (white) -->
   <div style="background-color:#ffffff;padding:30px 32px 6px;text-align:center;">
-    <img src="${SITE}/giving-days-email-logo.png" alt="Trinity School Giving Days" width="280" style="display:inline-block;max-width:100%;height:auto;">
-    <h1 style="margin:22px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:1.25;font-weight:bold;color:#02193B;">Thank you, <span style="border-bottom:5px solid #FCB104;">${first}</span>.</h1>
+    ${after ? '' : `<img src="${SITE}/giving-days-email-logo.png" alt="Trinity School Giving Days" width="280" style="display:inline-block;max-width:100%;height:auto;">`}
+    <h1 style="margin:${after ? 4 : 22}px 0 0;font-family:Georgia,'Times New Roman',serif;font-size:30px;line-height:1.25;font-weight:bold;color:#02193B;">Thank you, <span style="border-bottom:5px solid #FCB104;">${first}</span>.</h1>
   </div>
   <div style="padding:18px 32px 6px;font-size:16px;line-height:1.7;background-color:#ffffff;">
-    <p style="margin:0 0 16px;color:#444;">Thank you for your gift of <strong style="color:#02193B;">${amount}</strong> to the Trinity Fund during Trinity Giving Days. Every gift, at every level, supports Trinity students and teachers, and your support means a great deal to our whole community.</p>
+    <p style="margin:0 0 16px;color:#444;">Thank you for your gift of <strong style="color:#02193B;">${amount}</strong> to the Trinity Fund${after ? '' : ' during Trinity Giving Days'}. Every gift, at every level, supports Trinity students and teachers, and your support means a great deal to our whole community.</p>
     ${society}
     ${audienceCard(p.audience)}${impactCard(p)}
-    <p style="margin:0 0 16px;color:#444;">Giving Days run from November 30 to December 4. Follow along as our community comes together at <a href="${SITE}" style="color:#02193B;font-weight:bold;">giving.trinityschoolnyc.org</a>.</p>
+    ${after
+      ? `<p style="margin:0 0 16px;color:#444;">Your gift counts toward your <strong style="color:#02193B;">${yrs.tax}</strong> tax deduction and toward the <strong style="color:#02193B;">${yrs.fy} Trinity Fund</strong>.</p>`
+      : `<p style="margin:0 0 16px;color:#444;">Giving Days run from November 30 to December 4. Follow along as our community comes together at <a href="${SITE}" style="color:#02193B;font-weight:bold;">giving.trinityschoolnyc.org</a>.</p>`}
     <p style="margin:0 0 16px;color:#444;">If you have any questions about your gift, please write to us at <a href="mailto:trinityfund@trinityschoolnyc.org" style="color:#02193B;">trinityfund@trinityschoolnyc.org</a>.</p>
     <p style="margin:0 0 4px;color:#444;">With gratitude,</p>
     <p style="margin:0 0 26px;color:#02193B;font-weight:bold;">Oz, Francie, Abigail, Li-An, Philip, Andrew, Migdalia, Sarah, and Isabel<br><span style="font-weight:normal;color:#787878;">Trinity School Advancement Office</span></p>
@@ -202,7 +212,7 @@ function renderStaff(g, donor) {
   const known = donor && donor.re_id
     ? `Yes: <a href="${RE_RECORD_URL(donor.re_id)}" style="color:#02193B;">open in Raiser's Edge (${esc(donor.re_id)})</a>` : (g.donor_id ? 'Yes (record linked)' : 'No match found');
   return `<div style="max-width:560px;margin:0 auto;font-family:Arial,sans-serif;font-size:14px;color:#222;background-color:#ffffff;">
-  <div style="background-color:#02193B;color:#ffffff;padding:16px 24px;border-bottom:3px solid #FCB104;"><strong style="font-size:16px;color:#ffffff;">New gift: Giving Days 2026${g.is_test ? ' (TEST)' : ''}</strong></div>
+  <div style="background-color:#02193B;color:#ffffff;padding:16px 24px;border-bottom:3px solid #FCB104;"><strong style="font-size:16px;color:#ffffff;">New gift: ${g.after_campaign ? 'Trinity Fund (after Giving Days)' : 'Giving Days 2026'}${g.is_test ? ' (TEST)' : ''}</strong></div>
   <div style="padding:20px 24px;"><table cellpadding="7" style="border-collapse:collapse;width:100%;">
     ${row('Donor', esc((g.first_name || '') + ' ' + (g.last_name || '')), true)}
     ${row('Email', esc(g.email || '—'))}
@@ -244,7 +254,7 @@ async function sendGiftEmails(gift, donor, personal) {
     : false;
   const staff = await send({
     to: test ? testAddress() : staffList(),
-    subject: `[Giving Days${test ? ' TEST' : ''}] ${money(gift.amount)} — ${gift.first_name || ''} ${gift.last_name || ''}`.trim(),
+    subject: `[${gift.after_campaign ? 'Trinity Fund' : 'Giving Days'}${test ? ' TEST' : ''}] ${money(gift.amount)} — ${gift.first_name || ''} ${gift.last_name || ''}`.trim(),
     html: renderStaff(gift, donor),
   }, 'staff notification');
   return { confirmation, staff };
