@@ -152,7 +152,7 @@ function renderConfirmation(g, p) {
       <td style="padding-right:12px;vertical-align:middle;"><img src="${SITE}/seal-reverse.png" alt="" width="32" height="34" style="display:block;"></td>
       <td style="vertical-align:middle;text-align:left;line-height:1.2;">
         <div style="font-family:Georgia,'Times New Roman',serif;font-size:19px;font-weight:bold;color:#ffffff;">Trinity <em style="color:#FCB104;">${after ? 'Fund' : 'Giving Days'}</em></div>
-        <div style="font-family:Arial,sans-serif;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#ffffff;margin-top:3px;">${after ? 'Trinity School &middot; New York' : 'November 30 &ndash; December 4, 2026'}</div>
+        ${after ? '' : `<div style="font-family:Arial,sans-serif;font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:#ffffff;margin-top:3px;">November 30 &ndash; December 4, 2026</div>`}
       </td>
     </tr></table>
   </div>
