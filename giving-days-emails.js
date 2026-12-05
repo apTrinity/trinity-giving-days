@@ -29,12 +29,6 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 const money = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const when = d => new Date(d || Date.now()).toLocaleString('en-US', { month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York', timeZoneName: 'short' });
 
-// The tax year and Trinity Fund (fiscal) year of a gift, by its New York date. The fiscal year runs July 1 – June 30.
-function giftYears(d) {
-  const [y, m] = new Date(d || Date.now()).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }).split('-').map(Number);
-  return { tax: y, fy: m >= 7 ? `${y}–${y + 1}` : `${y - 1}–${y}` };
-}
-
 const TAG_LABEL = { alumni: 'Alumni', current_parent: 'Current parent', parent_of_alumni: 'Parent of alumni', faculty: 'Faculty / staff', grandparent: 'Grandparent', friend: 'Friend of Trinity', new_family: 'New family', alumna: 'Alumna' };
 function connections(g) {
   const out = [];
@@ -128,7 +122,7 @@ const impactCard = p => {
 function renderConfirmation(g, p) {
   p = p || {};
   const amount = money(g.amount), first = esc(g.first_name || 'friend');
-  const after = !!g.after_campaign, yrs = giftYears(g.created_at);   // after Giving Days: Trinity Fund wording
+  const after = !!g.after_campaign;   // after Giving Days: Trinity Fund wording
   const society = Number(g.amount) >= 1709
     ? `<p style="margin:0 0 16px;color:#444;">Gifts of $1,709 or more are recognized in the <strong style="color:#02193B;">1709 Society</strong>, and we are delighted to have you among its members.</p>` : '';
   const test = g.is_test
@@ -171,9 +165,7 @@ function renderConfirmation(g, p) {
     <p style="margin:0 0 16px;color:#444;">Thank you for your gift of <strong style="color:#02193B;">${amount}</strong> to the Trinity Fund${after ? '' : ' during Trinity Giving Days'}. Every gift, at every level, supports Trinity students and teachers, and your support means a great deal to our whole community.</p>
     ${society}
     ${audienceCard(p.audience)}${impactCard(p)}
-    ${after
-      ? `<p style="margin:0 0 16px;color:#444;">Your gift counts toward your <strong style="color:#02193B;">${yrs.tax}</strong> tax deduction and toward the <strong style="color:#02193B;">${yrs.fy} Trinity Fund</strong>.</p>`
-      : `<p style="margin:0 0 16px;color:#444;">Giving Days run from November 30 to December 4. Follow along as our community comes together at <a href="${SITE}" style="color:#02193B;font-weight:bold;">giving.trinityschoolnyc.org</a>.</p>`}
+    ${after ? '' : `<p style="margin:0 0 16px;color:#444;">Giving Days run from November 30 to December 4. Follow along as our community comes together at <a href="${SITE}" style="color:#02193B;font-weight:bold;">giving.trinityschoolnyc.org</a>.</p>`}
     <p style="margin:0 0 16px;color:#444;">If you have any questions about your gift, please write to us at <a href="mailto:trinityfund@trinityschoolnyc.org" style="color:#02193B;">trinityfund@trinityschoolnyc.org</a>.</p>
     <p style="margin:0 0 4px;color:#444;">With gratitude,</p>
     <p style="margin:0 0 26px;color:#02193B;font-weight:bold;">Oz, Francie, Abigail, Li-An, Philip, Andrew, Migdalia, Sarah, and Isabel<br><span style="font-weight:normal;color:#787878;">Trinity School Advancement Office</span></p>
