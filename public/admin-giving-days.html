@@ -481,6 +481,7 @@
         </div>
         <div class="field">
           <label class="check"><input type="checkbox" id="e-show_totals"> Show the final totals (donors and dollars raised)</label>
+          <label class="check"><input type="checkbox" id="e-show_seal"> Show the Trinity seal above the totals</label>
           <div class="grid2" style="margin-top:8px">
             <div class="field" style="margin:0"><label for="e-count_label">Word after the donor count</label><input type="text" id="e-count_label" maxlength="30"></div>
             <div class="field" style="margin:0"><label for="e-raised_label">Words after the dollars</label><input type="text" id="e-raised_label" maxlength="60"></div>
@@ -860,7 +861,7 @@ function fillEnded(s, defaults) {
   const e = { ...(defaults || {}), ...(s.ended_page || {}) };
   E_TEXT.forEach(k => { $('e-' + k).value = e[k] || ''; });
   document.querySelector(`input[name=e-mode][value=${e.mode === 'off' ? 'off' : 'auto'}]`).checked = true;
-  $('e-show_totals').checked = e.show_totals !== false; $('e-thanks_show').checked = e.thanks_show !== false;
+  $('e-show_totals').checked = e.show_totals !== false; $('e-show_seal').checked = e.show_seal === true; $('e-thanks_show').checked = e.thanks_show !== false;
   const stats = (e.stats || []).concat([{}, {}, {}]).slice(0, 3);
   $('e-stats').innerHTML = stats.map((x, i) => `<input type="text" id="e-sv${i}" maxlength="20" placeholder="Number" aria-label="Number ${i + 1}"><input type="text" id="e-sl${i}" maxlength="40" placeholder="Label" aria-label="Label for number ${i + 1}">`).join('');
   stats.forEach((x, i) => { $('e-sv' + i).value = x.value || ''; $('e-sl' + i).value = x.label || ''; });
@@ -869,7 +870,7 @@ function fillEnded(s, defaults) {
 }
 $('e-save').onclick = async () => {
   const btn = $('e-save'), err = $('e-error'); err.style.display = 'none'; btn.disabled = true;
-  const page = { mode: document.querySelector('input[name=e-mode]:checked').value, show_totals: $('e-show_totals').checked, thanks_show: $('e-thanks_show').checked,
+  const page = { mode: document.querySelector('input[name=e-mode]:checked').value, show_totals: $('e-show_totals').checked, show_seal: $('e-show_seal').checked, thanks_show: $('e-thanks_show').checked,
     stats: [0, 1, 2].map(i => ({ value: $('e-sv' + i).value, label: $('e-sl' + i).value })) };
   E_TEXT.forEach(k => { page[k] = $('e-' + k).value; });
   try {

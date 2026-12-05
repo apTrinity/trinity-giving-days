@@ -16,6 +16,7 @@ const DEFAULTS = {
   video_sub: 'Trinity Giving Days 2026',
   kicker: 'Giving Days · Nov 30 – Dec 4',
   headline: 'Thank you, *Trinity!*',
+  show_seal: false,   // the Trinity seal (filled, with a check) above the totals; off by default to keep the panel uncrowded
   show_totals: true,
   count_label: 'donors',
   raised_label: 'raised for the Trinity Fund',
@@ -34,6 +35,7 @@ const MAX = { header_sub: 80, video_title: 80, video_sub: 80, kicker: 60, headli
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 // *words* in the admin's text are highlighted (yellow); everything else is plain text.
 const rich = (s, tag) => esc(s).replace(/\*([^*]+)\*/g, `<${tag}>$1</${tag}>`);
+const SEAL = '<div class="prog-fig"><div class="e-wrap"><div class="d-seal" role="img" aria-label="Trinity seal"><div class="d-empty"></div><div class="d-fill" style="height:100%"></div></div><div class="e-check" aria-hidden="true"><svg viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9" fill="none" stroke="#02193B" stroke-width="3"/></svg></div></div></div>';
 const money = n => '$' + Math.round(Number(n) || 0).toLocaleString('en-US');
 
 // Vimeo link -> { id, h }. Unlisted videos have a second part (vimeo.com/123/abc or ?h=abc) that the player needs.
@@ -53,6 +55,7 @@ function clean(b) {
     out[k] = v;
   }
   for (const k of ['button']) if (!out[k]) return { error: 'After Giving Days: the button needs some text.' };
+  out.show_seal = b.show_seal === true || b.show_seal === 'true';
   out.show_totals = b.show_totals === true || b.show_totals === 'true';
   out.thanks_show = b.thanks_show === true || b.thanks_show === 'true';
   const v = String(b.video_url || '').trim();
@@ -114,8 +117,13 @@ module.exports = function getEnded(supabase) {
       .replace('{{VIDEO_CAP}}', c.video_title || c.video_sub ? `<div class="video-cap"><b>${esc(c.video_title)}</b>${esc(c.video_sub)}</div>` : '')
       .replace('{{KICKER}}', c.kicker ? `<div class="prog-day"><span>${esc(c.kicker)}</span></div>` : '')
       .replace('{{HEADLINE}}', c.headline ? `<h2 class="e-h">${rich(c.headline, 'em')}</h2>` : '')
-      .replace('{{TOTALS}}', showTotals ? `<div class="prog-nums"><div class="prog-count">${Number(totals.donors || 0).toLocaleString('en-US')} <span>${esc(c.count_label)}</span></div>`
-        + `<div class="prog-sub"><b>${money(totals.raised)}</b> ${esc(c.raised_label)}</div></div>` : '')
+      .replace('{{PROG_CLASS}}', c.show_seal ? '' : ' noseal')
+      .replace('{{SEAL}}', c.show_seal ? SEAL : '')
+      .replace('{{TOTALS}}', !showTotals ? '' : c.show_seal
+        ? `<div class="prog-nums"><div class="prog-count">${Number(totals.donors || 0).toLocaleString('en-US')} <span>${esc(c.count_label)}</span></div>`
+          + `<div class="prog-sub"><b>${money(totals.raised)}</b> ${esc(c.raised_label)}</div></div>`
+        : `<div class="e-tot"><div><b>${Number(totals.donors || 0).toLocaleString('en-US')}</b><span>${esc(c.count_label)}</span></div>`
+          + `<div><b>${money(totals.raised)}</b><span>${esc(c.raised_label)}</span></div></div>`)
       .replace('{{BODY}}', c.body ? `<p class="e-copy">${rich(c.body, 'b')}</p>` : '')
       .replace('{{BUTTON}}', esc(c.button))
       .replace('{{NOTE}}', c.note ? `<p class="e-note">${rich(c.note, 'b')}</p>` : '')
