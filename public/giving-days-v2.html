@@ -172,6 +172,8 @@ html, body { font-family: 'Open Sans', sans-serif; color: var(--ink); background
 .ub-sub { font-size: 13px; color: rgba(255,255,255,.65); }
 .ub-sub b { color: var(--trinity-yellow); }
 .ub-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+/* Nothing left to feature (every goal met): the cards sit in equal columns */
+.ub-row.nolead { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 .ub-card { position: relative; display: grid; color: inherit; cursor: pointer; perspective: 1200px; }
 .ub-card:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 /* Both faces share one grid cell, so the card is as tall as its taller face — nothing below it moves */
@@ -1302,7 +1304,7 @@ const bonusOf = () => {
 // The first follow-up bonus gets the lock; any gift-count challenge added after that (the late, in-the-moment ones) is presented as breaking news.
 const isNewsStyle = c => C.filter(x => x.gifts && !x.mystery && !x.soon).indexOf(c) >= 2;
 // The featured (large, yellow-topped) card is the open bonus (the late gift-count challenge) if there is one, otherwise the first challenge still in progress, so once a goal is met the next one takes over.
-const leadOf = () => { const b = bonusOf(); return (b && !isDone(b)) ? b : (C.find(c => !isDone(c) && !c.soon && !c.mystery && !c.match) || C[0]); };
+const leadOf = () => { const b = bonusOf(); return (b && !isDone(b)) ? b : (C.find(c => !isDone(c) && !c.soon && !c.mystery && !c.match) || null); };   // null once everything is met: no featured card, all cards equal
 // "New" = the featured challenge is a gift-count goal that follows another gift-count goal we've already met (e.g. 200 for 100 after 200 for 200).
 const isNewLead = c => !!c && c === leadOf() && !!c.gifts && !isDone(c) && C.some(x => x !== c && x.gifts && isDone(x));
 
@@ -1321,12 +1323,12 @@ const CHAL = {
         : c.soon ? `When <b>${c.target} ${c.unit}</b> give on ${c.startDay}` : `When <b>${c.target} ${c.unit}</b> give`}`;
       const cap = c.soon ? '' : d ? (c.match ? `<b>${$(c.target)} of ${$(c.target)}</b> matched` : `<b>${c.target} of ${c.target}</b>${c.prize ? ' · ' + $(c.prize) + ' unlocked' : ''}`) : c.match ? `<b>${$(c.cur)}</b> so far`
         : `<b>${c.cur} of ${c.target}</b>${lead ? ` · ${c.target - c.cur} to go` : ''}`;
-      return `<div class="ub-card${lead ? ' lead' : ''}${d ? ' done' : ''}${c.soon ? ' soon' : ''}${c.mystery ? ' mystery' : ''}${c.you ? ' you' : ''}${c.mystery && c.teaser.flip === false ? ' noflip' : ''}"${c.mystery && c.teaser.flip === false ? '' : ` role="button" tabindex="0" aria-pressed="false" aria-label="${c.mystery ? 'Mystery challenge' : c.name}: show more" aria-describedby="ubd-${c.id || ''}"`}>
+      return `<div class="ub-card${lead ? ' lead' : ''}${d ? ' done' : ''}${c.soon ? ' soon' : ''}${c.mystery ? ' mystery' : ''}${c.you && !d ? ' you' : ''}${c.mystery && c.teaser.flip === false ? ' noflip' : ''}"${c.mystery && c.teaser.flip === false ? '' : ` role="button" tabindex="0" aria-pressed="false" aria-label="${c.mystery ? 'Mystery challenge' : c.name}: show more" aria-describedby="ubd-${c.id || ''}"`}>
           <span class="sr-only" id="ubd-${c.id || ''}">${c.mystery ? '' : c.desc[0]}</span>
           <div class="ub-face ub-front">
             ${d ? '<div class="ub-met"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10.5l4 4 8-9" fill="none" stroke="currentColor" stroke-width="3.2"/></svg>Goal met</div>' : ''}
             ${c.mystery ? `<div class="ub-lock"><svg class="ub-lockicon" viewBox="0 0 48 56" aria-hidden="true"><path class="shackle" d="M14 26V17a10 10 0 0 1 20 0v9" fill="none" stroke="currentColor" stroke-width="5" stroke-linecap="round"/><rect x="6" y="25" width="36" height="27" rx="4" fill="currentColor"/><circle cx="24" cy="36" r="3.6" fill="#02193B"/><rect x="22.2" y="37" width="3.6" height="9" rx="1.6" fill="#02193B"/></svg><span>Locked${c.teaser.lock === '-' ? '' : `<small>${escT(c.teaser.lock || 'until Friday')}</small>`}</span></div>` : `<div class="ub-prize">${$(c.match ? c.target : c.prize)}<small>${c.match ? 'match' : 'bonus'}</small></div>`}
-            ${c.you ? '<div class="ub-you">✓ You count toward this</div>' : ''}
+            ${c.you && !d ? '<div class="ub-you">✓ You count toward this</div>' : ''}
             <div class="ub-rule">${rule}</div>
             ${c.mystery ? '' : `<div class="ub-bar"><i style="width:${c.soon ? 0 : w}%"></i></div>`}
             <div class="ub-cap"><span class="ub-st">${pill}</span>${cap ? ' · ' + cap : ''}</div>
@@ -1343,7 +1345,7 @@ const CHAL = {
     return `<section class="ub"><div class="ub-inner">
       <div class="ub-head"><div class="ub-title">Help Earn <em>Bonus Gifts</em></div><div class="ub-sub"><b>${$(unlocked)}</b> earned so far</div></div>
       <p class="ub-note">Your one gift counts toward all eligible challenges and matches.</p>
-      <div class="ub-row">${order.map(card).join('')}</div>
+      <div class="ub-row${LEAD ? '' : ' nolead'}">${order.map(card).join('')}</div>
       <div class="ub-dots" aria-hidden="true">${C.map(() => '<i></i>').join('')}</div>
     </div></section>`;
   },
@@ -1358,7 +1360,7 @@ const CHAL = {
             <div class="med-center"><div class="med-num${c.match ? ' sm' : ''}">${c.soon ? c.startDayShort : c.match ? $(c.cur) : c.cur}</div>
             <div class="med-of">${c.soon ? 'opens 12/4' : 'of ' + (c.match ? $(c.target) : c.target)}</div></div></div>
           <div class="med-name">${c.name}</div>
-          ${c.you ? '<div class="med-you">✓ You count toward this</div>' : ''}
+          ${c.you && !isDone(c) ? '<div class="med-you">✓ You count toward this</div>' : ''}
           <div class="med-rule">${rule(c)}</div>
           ${d ? `<div class="med-pill">${$(c.prize)} unlocked</div>` : c.soon ? `<div class="med-pill soon">Coming ${c.startDay}</div>` : ''}
           <div class="med-foot">Made possible by ${c.from}</div>
