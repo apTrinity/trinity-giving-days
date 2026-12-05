@@ -18,6 +18,7 @@ const DEFAULTS = {
   headline: 'Thank you, *Trinity!*',
   show_seal: false,   // the Trinity seal (filled, with a check) above the totals; off by default to keep the panel uncrowded
   show_totals: true,
+  count_key: 'donors',   // the big number: 'donors' (people) or 'gifts'
   count_label: 'donors',
   raised_label: 'raised for the Trinity Fund',
   body: 'Giving Days has ended, but you can still support the Trinity Fund anytime this year.',
@@ -56,6 +57,7 @@ function clean(b) {
   }
   for (const k of ['button']) if (!out[k]) return { error: 'After Giving Days: the button needs some text.' };
   out.show_seal = b.show_seal === true || b.show_seal === 'true';
+  out.count_key = b.count_key === 'gifts' ? 'gifts' : 'donors';
   out.show_totals = b.show_totals === true || b.show_totals === 'true';
   out.thanks_show = b.thanks_show === true || b.thanks_show === 'true';
   const v = String(b.video_url || '').trim();
@@ -109,6 +111,7 @@ module.exports = function getEnded(supabase) {
     const fill = s => String(s || '').replace(/\{(donors|gifts|raised|classes)\}/g, (_, k) => !totals ? '' : k === 'raised' ? money(totals.raised) : Number(totals[k] || 0).toLocaleString('en-US'));
     const vid = vimeo(c.video_url) || vimeo(c.campaign_video) || { id: '', h: '' };
     const showTotals = c.show_totals && totals;
+    const count = showTotals ? Number(totals[c.count_key === 'gifts' ? 'gifts' : 'donors'] || 0).toLocaleString('en-US') : '';
     const stats = (c.stats || []).map(s => ({ value: fill(s.value), label: s.label })).filter(s => s.value || s.label);
     const body = fragment
       .replace('{{CARD}}', c.card_image ? `style="background-image:url('${esc(c.card_image)}')"` : '')
@@ -120,9 +123,9 @@ module.exports = function getEnded(supabase) {
       .replace('{{PROG_CLASS}}', c.show_seal ? '' : ' noseal')
       .replace('{{SEAL}}', c.show_seal ? SEAL : '')
       .replace('{{TOTALS}}', !showTotals ? '' : c.show_seal
-        ? `<div class="prog-nums"><div class="prog-count">${Number(totals.donors || 0).toLocaleString('en-US')} <span>${esc(c.count_label)}</span></div>`
+        ? `<div class="prog-nums"><div class="prog-count">${count} <span>${esc(c.count_label)}</span></div>`
           + `<div class="prog-sub"><b>${money(totals.raised)}</b> ${esc(c.raised_label)}</div></div>`
-        : `<div class="e-tot"><div><b>${Number(totals.donors || 0).toLocaleString('en-US')}</b><span>${esc(c.count_label)}</span></div>`
+        : `<div class="e-tot"><div><b>${count}</b><span>${esc(c.count_label)}</span></div>`
           + `<div><b>${money(totals.raised)}</b><span>${esc(c.raised_label)}</span></div></div>`)
       .replace('{{BODY}}', c.body ? `<p class="e-copy">${rich(c.body, 'b')}</p>` : '')
       .replace('{{BUTTON}}', esc(c.button))

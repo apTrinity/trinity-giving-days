@@ -480,10 +480,15 @@
           <div class="field"><label for="e-headline">Headline</label><input type="text" id="e-headline" maxlength="80"></div>
         </div>
         <div class="field">
-          <label class="check"><input type="checkbox" id="e-show_totals"> Show the final totals (donors and dollars raised)</label>
+          <label class="check"><input type="checkbox" id="e-show_totals"> Show the final totals (a count and dollars raised)</label>
           <label class="check"><input type="checkbox" id="e-show_seal"> Show the Trinity seal above the totals</label>
+          <div style="margin-top:12px" role="radiogroup" aria-labelledby="e-count_key-h"><label id="e-count_key-h">Big number</label>
+            <div style="display:flex;gap:22px;flex-wrap:wrap">
+              <label class="check"><input type="radio" name="e-count_key" value="donors"> Donors (people who gave)</label>
+              <label class="check"><input type="radio" name="e-count_key" value="gifts"> Gifts</label>
+            </div></div>
           <div class="grid2" style="margin-top:8px">
-            <div class="field" style="margin:0"><label for="e-count_label">Word after the donor count</label><input type="text" id="e-count_label" maxlength="30"></div>
+            <div class="field" style="margin:0"><label for="e-count_label">Word under the big number</label><input type="text" id="e-count_label" maxlength="30"></div>
             <div class="field" style="margin:0"><label for="e-raised_label">Words after the dollars</label><input type="text" id="e-raised_label" maxlength="60"></div>
           </div>
         </div>
@@ -861,6 +866,7 @@ function fillEnded(s, defaults) {
   const e = { ...(defaults || {}), ...(s.ended_page || {}) };
   E_TEXT.forEach(k => { $('e-' + k).value = e[k] || ''; });
   document.querySelector(`input[name=e-mode][value=${e.mode === 'off' ? 'off' : 'auto'}]`).checked = true;
+  document.querySelector(`input[name=e-count_key][value=${e.count_key === 'gifts' ? 'gifts' : 'donors'}]`).checked = true;
   $('e-show_totals').checked = e.show_totals !== false; $('e-show_seal').checked = e.show_seal === true; $('e-thanks_show').checked = e.thanks_show !== false;
   const stats = (e.stats || []).concat([{}, {}, {}]).slice(0, 3);
   $('e-stats').innerHTML = stats.map((x, i) => `<input type="text" id="e-sv${i}" maxlength="20" placeholder="Number" aria-label="Number ${i + 1}"><input type="text" id="e-sl${i}" maxlength="40" placeholder="Label" aria-label="Label for number ${i + 1}">`).join('');
@@ -868,9 +874,14 @@ function fillEnded(s, defaults) {
   $('e-endtime').textContent = s.ends_at ? new Date(s.ends_at).toLocaleString('en-US', { timeZone: 'America/New_York', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' ET' : 'the end time above';
   if (endedMissing) { const el = $('e-error'); el.textContent = 'Saving this section needs a one-time database update first: run sql/gd-25-ended-page.sql in Supabase. Until then the page uses the wording shown here.'; el.style.display = 'block'; }
 }
+// Switching the big number also switches its word, unless it has been reworded.
+document.querySelectorAll('input[name=e-count_key]').forEach(r => r.addEventListener('change', () => {
+  const w = $('e-count_label'), v = w.value.trim().toLowerCase();
+  if (!v || v === 'donors' || v === 'gifts') w.value = r.value;
+}));
 $('e-save').onclick = async () => {
   const btn = $('e-save'), err = $('e-error'); err.style.display = 'none'; btn.disabled = true;
-  const page = { mode: document.querySelector('input[name=e-mode]:checked').value, show_totals: $('e-show_totals').checked, show_seal: $('e-show_seal').checked, thanks_show: $('e-thanks_show').checked,
+  const page = { mode: document.querySelector('input[name=e-mode]:checked').value, count_key: document.querySelector('input[name=e-count_key]:checked').value, show_totals: $('e-show_totals').checked, show_seal: $('e-show_seal').checked, thanks_show: $('e-thanks_show').checked,
     stats: [0, 1, 2].map(i => ({ value: $('e-sv' + i).value, label: $('e-sl' + i).value })) };
   E_TEXT.forEach(k => { page[k] = $('e-' + k).value; });
   try {
