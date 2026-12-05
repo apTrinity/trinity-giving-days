@@ -1,6 +1,9 @@
 <!-- "Giving Days has ended" page. giving-days-ended.js swaps this in for the page content once the campaign is over.
      The {{…}} parts are filled from the admin (Campaign settings > After Giving Days). No challenges, leaderboards or donor names here. -->
 <style>
+/* This page is short: stretch it to the window's height so the footer sits at the bottom, with no empty band below it */
+.stage { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+.stage > main { flex: 1 0 auto; }
 .ended-card { background-image: url('/thank-you-card.jpg'); }
 .ended-card::before { background: linear-gradient(transparent 62%, rgba(2,25,59,.72)); }
 .ended-card .video-cap { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.4); }
