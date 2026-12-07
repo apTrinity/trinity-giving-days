@@ -183,7 +183,7 @@ module.exports = function mountGivingDaysDonors(app, { supabase, loadCampaign, a
   // last-year gift, no code. Only tags, grades, class year, personal asks and the audience text. A miss and a database problem
   // both look like "not found" to the page, so the form never tells anyone whether an email is on file.
   const lookupGate = require('./giving-days-ratelimit').limiter(30, 10 * 60 * 1000, 'Too many requests. Please wait a few minutes and try again.');
-  app.post('/api/gd/lookup', lookupGate, async (req, res) => {
+  app.post('/api/gd/lookup', require('./giving-days-origin').sameOriginOnly, lookupGate, async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const none = () => res.json({ found: false });
     const b = req.body || {};

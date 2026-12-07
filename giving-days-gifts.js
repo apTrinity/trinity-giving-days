@@ -6,6 +6,8 @@ const { TAGS } = require('./giving-days-admin');
 const { TOKEN_RE, qualifies, cleanSource } = require('./giving-days-donors');
 const { loadGifts, giftTags, giftWallName, countStatus, invalidate } = require('./giving-days-progress');
 const { sendGiftEmails, sendUnrecordedGiftAlert, sendSystemAlert, buildPersonalization } = require('./giving-days-emails');
+const watch = require('./giving-days-watch');
+const { sameOriginOnly } = require('./giving-days-origin');
 
 const TAG_KEYS = TAGS.map(t => t.key);
 const GRADES = ['K', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
@@ -81,7 +83,7 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
     next();
   };
   const gate = require('./giving-days-ratelimit').limiter(300, 10 * 60 * 1000, 'Too many requests. Please wait a few minutes and try again.');
-  app.post('/api/gd/gift', alreadySaved, gate, async (req, res) => {
+  app.post('/api/gd/gift', sameOriginOnly, alreadySaved, gate, async (req, res) => {
     const b = req.body || {};
     const transaction_id = str(b.transaction_id, 120);
     const amount = Number(b.amount);
@@ -105,6 +107,7 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
         headers: { 'Content-Type': 'application/json' },
       }, process.env.BBMS_API_KEY);
       console.log(`[GD] Payment captured: ${transaction_id} state: ${r.data && r.data.state || r.status}`);
+      watch.giftCaptured(req, amount);   // card-testing tripwire (emails the developer if tiny gifts pile up)
     } catch (err) { captureErr = err; }
     if (captureErr) {
       // A retry can arrive after an earlier attempt already captured the payment (a slow answer, a lost reply). Before treating this as a failure,
@@ -121,6 +124,7 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
       } catch (e) { /* cannot tell: treat as a real failure */ }
       if (!alreadyCaptured) {
       const err = captureErr;
+      watch.captureFailed(req);
       console.error('[GD] BBMS capture failed:', err.response && err.response.status, JSON.stringify(err.response && err.response.data || err.message));
       // Tell the team right away (at most one email an hour): a donor just saw "could not confirm your gift".
       try {
