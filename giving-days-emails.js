@@ -193,6 +193,7 @@ function renderConfirmation(g, p) {
       <table cellpadding="0" cellspacing="0" style="border-collapse:collapse;width:100%;">
         ${td('Amount', amount, true)}
         ${td('Fund', 'Trinity Fund')}
+        ${g.tribute_name ? td({ honor: 'In honor of', memory: 'In memory of', support: 'In support of' }[g.tribute_type] || 'Tribute', esc(g.tribute_name)) : ''}
         ${td('Date', esc(when(g.created_at)))}
         ${td('Transaction ID', esc(g.transaction_id))}
       </table>
@@ -213,6 +214,12 @@ function renderConfirmation(g, p) {
 </body></html>`;
 }
 
+// The mailing address a donor typed on the Trinity Fund page's form, as plain lines ("" when none).
+function mailingAddress(g) {
+  const cityLine = [[g.city, g.state].filter(Boolean).join(', '), g.zip].filter(Boolean).join(' ');
+  return [g.address, cityLine, g.country && !/^united states$/i.test(g.country) ? g.country : ''].filter(Boolean).join('\n');
+}
+
 // ── Staff notification ───────────────────────────────────────────────────────
 function renderStaff(g, donor) {
   const row = (k, v, strong) => `<tr style="border-bottom:1px solid #eee;"><td style="color:#666;width:140px;">${k}</td><td style="color:#222;">${strong ? '<strong>' + v + '</strong>' : v}</td></tr>`;
@@ -229,6 +236,10 @@ function renderStaff(g, donor) {
     ${row('In our records', known)}
     ${row('Employer match', g.employer_match ? 'Yes' + (g.employer ? ': ' + esc(g.employer) : ' (employer not named)') + ' — follow up on a matching gift request' : 'No')}
     ${row('Anonymous', g.anonymous ? 'Yes, list as anonymous' : 'No')}
+    ${g.tribute_name ? row('Tribute', esc({ honor: 'In honor of', memory: 'In memory of', support: 'In support of' }[g.tribute_type] || 'Tribute') + ' ' + esc(g.tribute_name), true) : ''}
+    ${g.comments ? row('Comments', esc(g.comments).replace(/\n/g, '<br>')) : ''}
+    ${mailingAddress(g) ? row('Mailing address', esc(mailingAddress(g)).replace(/\n/g, '<br>')) : ''}
+    ${g.channel ? row('Made on', 'The Trinity Fund page (trinityschoolnyc.org)') : ''}
     ${row('Mode', g.is_test ? 'TEST (nothing charged)' : 'Live')}
     ${row('Date', esc(when(g.created_at)))}
     ${row('Transaction ID', esc(g.transaction_id))}
@@ -282,7 +293,7 @@ async function sendUnrecordedGiftAlert(gift) {
     to: testAddress(), // a system failure: developer only, never staff
     subject: `[Giving Days${test ? ' TEST' : ''}] ACTION NEEDED: gift captured but not saved — ${money(gift.amount)}`,
     html: `<div style="font-family:Arial,sans-serif;font-size:14px;max-width:560px;"><p><strong>A payment was captured but could not be saved to the database.</strong> Please add it by hand (Giving Days admin, or the BBMS transaction below).</p>
-      <pre style="background:#f6f6f6;padding:12px;white-space:pre-wrap;">${esc(JSON.stringify({ transaction_id: gift.transaction_id, amount: gift.amount, first_name: gift.first_name, last_name: gift.last_name, email: gift.email, anonymous: gift.anonymous, declared_tags: gift.declared_tags, grades: gift.grades, class_year: gift.class_year }, null, 2))}</pre></div>`,
+      <pre style="background:#f6f6f6;padding:12px;white-space:pre-wrap;">${esc(JSON.stringify({ transaction_id: gift.transaction_id, amount: gift.amount, first_name: gift.first_name, last_name: gift.last_name, email: gift.email, anonymous: gift.anonymous, declared_tags: gift.declared_tags, grades: gift.grades, class_year: gift.class_year, address: gift.address, city: gift.city, state: gift.state, zip: gift.zip, country: gift.country, comments: gift.comments, tribute_type: gift.tribute_type, tribute_name: gift.tribute_name, employer_match: gift.employer_match, employer: gift.employer, channel: gift.channel }, null, 2))}</pre></div>`,
   }, 'unrecorded-gift alert');
 }
 

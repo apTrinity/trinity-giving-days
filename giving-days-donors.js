@@ -210,6 +210,44 @@ module.exports = function mountGivingDaysDonors(app, { supabase, loadCampaign, a
     } catch (err) { console.error('giving-days lookup:', err.message); none(); }
   });
 
+  // The Trinity Fund gift form on its own (public/give.html), made to sit in an iframe on trinityschoolnyc.org in place of the Blackbaud (NXT) form.
+  // Same step flow, lookup and gift route as the Giving Days page, but no campaign: it works whatever the campaign dates, the teaser or the ended page.
+  // ?t=<code> (a personal link) and ?src=<tag> pass through, so the school's embed can carry them; ?p= is the demo visitor, as on /preview.
+  const givePageFile = path.join(__dirname, 'public', 'give.html');
+  app.get('/give', async (req, res) => {
+    let html = fs.readFileSync(givePageFile, 'utf8');
+    const data = {};
+    let auds = [];
+    if (audiences) { try { auds = await audiences.loadPublished(); } catch (err) { console.error('give page audiences:', err.message); } }
+    if (auds.length) data.audiences = auds;   // the audience text a visitor sees for what they tick on the form
+    const persona = demoPersona(req.query.p);
+    const token = typeof req.query.t === 'string' && TOKEN_RE.test(req.query.t) ? req.query.t : null;
+    const id = visitorId(req);
+    const finish = me => { me.audience = audiences ? audiences.audienceFor(auds, me, qualifies) : null; data.me = me; };
+    if (persona) { finish({ ...persona, demo: true }); data.demo = true; }
+    else if (token && !blocked(id) && lookupAllowed()) {
+      try {
+        const { data: d, error } = await supabase.from('gd_donors')
+          .select('first_name, last_name, email, class_year, grades, ly_gift, ask_a, ask_b, appeal_code, import_tags, tags_added, tags_removed').eq('token', token.toLowerCase()).maybeSingle();
+        if (error) throw error;   // a database problem is NOT a wrong code
+        if (d) {
+          finish({ first_name: d.first_name, last_name: d.last_name || '', email: d.email || '', tags: effectiveTags(d), grades: d.grades || [], class_year: d.class_year, ly: d.ly_gift != null ? Number(d.ly_gift) : null,
+            ask_a: d.ask_a != null ? Number(d.ask_a) : null, ask_b: d.ask_b != null ? Number(d.ask_b) : null, leadership: isLeadership(d.appeal_code) });
+          data.token = token.toLowerCase();
+        } else recordMiss(id);
+      } catch (err) { console.error('give page donor:', err.message); }
+    }
+    const src = cleanSource(req.query && req.query.src);
+    if (src) {
+      data.src = src;
+      if (!persona && !BOT_RE.test(req.headers['user-agent'] || '')) {
+        Promise.resolve(supabase.from('gd_visits').insert({ source: src })).then(r => { if (r && r.error) console.error('give visit:', r.error.message); }, err => console.error('give visit:', err.message));
+      }
+    }
+    html = html.replace('<!--GD_DATA-->', `<script>window.__GD = ${safeJson(data)};</script>`);
+    send(res, html);
+  });
+
   // Old shared address: send it to /preview, keeping a personal-link code if there is one.
   app.get('/preview-v2', (req, res) => {
     const q = new URLSearchParams();

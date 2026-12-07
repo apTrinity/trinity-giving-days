@@ -27,6 +27,18 @@ function fromAffiliations(list) {
   return { tags: [...tags], grades: GRADES.filter(g => grades.has(g)), class_year: year };
 }
 
+// The extra fields of the Trinity Fund page's form (sql/gd-27-trinity-fund-form.sql): address, comment, tribute. All optional; empty ones are left out.
+const CHANNELS = ['trinity-fund-page'];
+function cleanExtras(b) {
+  const out = {}, put = (k, v) => { if (v) out[k] = v; };
+  put('address', str(b.address, 200)); put('city', str(b.city, 100)); put('state', str(b.state, 60)); put('zip', str(b.zip, 20)); put('country', str(b.country, 80));
+  put('comments', str(b.comments, 1000));
+  const t = str(b.tribute_type, 20), n = str(b.tribute_name, 200);
+  if (['honor', 'memory', 'support'].includes(t) && n) { out.tribute_type = t; out.tribute_name = n; }
+  put('channel', CHANNELS.includes(b.channel) ? b.channel : '');
+  return out;
+}
+
 module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, skyRequest, isLive, loadCampaign, audiences }) {
   // True once the campaign's end time (gd_settings.ends_at) has passed. Unknown (no campaign, read failed) = false,
   // so the email falls back to the Giving Days wording rather than guessing.
@@ -120,6 +132,7 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
 
     // Payment is captured from here on: a database failure must not turn into an error for the donor.
     const declared = fromAffiliations(b.affiliations);
+    const extras = cleanExtras(b);   // address, comment, tribute (the Trinity Fund page's form)
     const row = {
       transaction_id, amount,
       first_name: name(b.first_name) || null, last_name: name(b.last_name) || null,
@@ -135,8 +148,14 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
       const withSource = source ? { ...row, source } : row;
       const cardName = name(b.card_name) || null;   // the name the donor typed as the cardholder (column from sql/gd-26-card-name.sql)
       const base = match ? { ...withSource, ...match } : withSource;
-      let { data, error } = cardName ? await supabase.from('gd_gifts').insert({ ...base, card_name: cardName }).select('id').single() : { data: null, error: { code: '42703' } };
-      if (error && (error.code === '42703' || error.code === 'PGRST204' || /card_name/.test(error.message || ''))) ({ data, error } = await supabase.from('gd_gifts').insert(base).select('id').single());   // no card_name column yet (or none sent): save the gift without it. Supabase reports a missing column as 42703 or PGRST204.
+      const baseX = { ...base, ...extras };
+      let { data, error } = cardName ? await supabase.from('gd_gifts').insert({ ...baseX, card_name: cardName }).select('id').single() : { data: null, error: { code: '42703' } };
+      if (error && (error.code === '42703' || error.code === 'PGRST204' || /card_name/.test(error.message || ''))) ({ data, error } = await supabase.from('gd_gifts').insert(baseX).select('id').single());   // no card_name column yet (or none sent): save the gift without it. Supabase reports a missing column as 42703 or PGRST204.
+      // The extra form fields need sql/gd-27. Until it has been run, save the gift without them (the staff email still shows them) rather than lose the gift.
+      if (error && Object.keys(extras).length && (error.code === '42703' || error.code === 'PGRST204')) {
+        console.warn('[GD] gd_gifts has no address/comment/tribute columns yet (run sql/gd-27-trinity-fund-form.sql); saved without them:', JSON.stringify(extras));
+        ({ data, error } = await supabase.from('gd_gifts').insert(base).select('id').single());
+      }
       // Source and employer-match are optional columns (sql/gd-12 and gd-14). If one has not been added yet, record the gift without it rather than lose it.
       if (error && match && error.code === '42703') ({ data, error } = await supabase.from('gd_gifts').insert(withSource).select('id').single());
       if (error && source && error.code === '42703') ({ data, error } = await supabase.from('gd_gifts').insert(row).select('id').single());
@@ -158,7 +177,7 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
             .select('re_id, first_name, class_year, grades, ly_gift, import_tags, tags_added, tags_removed').eq('id', row.donor_id).maybeSingle();
           donor = r.data;
         }
-        const gift = { ...row, ...(match || {}), id: data.id, created_at: new Date().toISOString() };
+        const gift = { ...row, ...(match || {}), ...extras, id: data.id, created_at: new Date().toISOString() };
         gift.after_campaign = await afterCampaign();   // after Giving Days: the emails use Trinity Fund wording
         // Personal touches: the donor's audience text (reunion, senior parents, ...), the challenges they count toward, where their class stands.
         let personal = null;
@@ -180,8 +199,8 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
       } catch (mailErr) { console.error('[GD] gift emails failed:', mailErr.message || mailErr); }
       return;
     } catch (err) {
-      console.error('[GD] UNRECORDED GIFT (payment captured, database write failed):', JSON.stringify(row), err.message || err);
-      try { await sendUnrecordedGiftAlert({ ...row, ...(match || {}), created_at: new Date().toISOString(), after_campaign: await afterCampaign() }); } catch (mailErr) { console.error('[GD] alert email failed:', mailErr.message || mailErr); }
+      console.error('[GD] UNRECORDED GIFT (payment captured, database write failed):', JSON.stringify({ ...row, ...extras }), err.message || err);
+      try { await sendUnrecordedGiftAlert({ ...row, ...(match || {}), ...extras, created_at: new Date().toISOString(), after_campaign: await afterCampaign() }); } catch (mailErr) { console.error('[GD] alert email failed:', mailErr.message || mailErr); }
       return res.json({ success: true, gift_id: null });
     }
   });
