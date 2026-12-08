@@ -549,11 +549,11 @@ function gmFreqAmounts() {
 const GM_SOC_MONTHLY = Math.ceil(1709 / 12 * 100) / 100;   // $142.42 a month = $1,709.04 a year: the lowest monthly gift that reaches the 1709 Society
 function gmBuildAmounts() {
   const ly = ME && ME.ly, list = gmAmountList().slice();
-  if (RECURRING && gm.freq === 'monthly' && !(ME && (ME.ask_a || ME.ask_b)) && !gmLead() && !list.some(v => v * 12 >= 1709 && v <= GM_SOC_MONTHLY)) { list.push(GM_SOC_MONTHLY); list.sort((x, y) => x - y); }   // the 1709 Society button; every monthly button shows its yearly total
+  if (RECURRING && gm.freq === 'monthly' && !(ME && (ME.ask_a || ME.ask_b)) && !gmLead() && !list.some(v => v * 12 >= 1709 && v <= GM_SOC_MONTHLY)) { list.push(GM_SOC_MONTHLY); list.sort((x, y) => x - y); }   // the 1709 Society button; only it and a donor's personal-ask buttons show their yearly total
   const asks = (ME && (ME.ask_a || ME.ask_b)) ? list : [];
   gm.amount = asks.length ? asks[Math.floor((asks.length - 1) / 2)] : ASK.on && ly ? ly : 0;   // the middle ask is pre-selected for a donor with personal asks; nobody else starts with an amount chosen
   $gm('gm-amts').style.setProperty('--cols', list.length <= 4 ? Math.max(list.length, 1) : list.length <= 6 ? 3 : 4);
-  $gm('gm-amts').innerHTML = list.map(a => `<button type="button" class="gm-amt${a === gm.amount ? ' on' : ''}" data-amt="${a}">${RECURRING && gm.freq === 'monthly' ? `<span class="gm-amt-note">= ${fmt$(Math.round(a * 12 * 100) / 100)} a year</span>` : ''}${fmt$(a)}</button>`).join('');
+  $gm('gm-amts').innerHTML = list.map(a => `<button type="button" class="gm-amt${a === gm.amount ? ' on' : ''}" data-amt="${a}">${RECURRING && gm.freq === 'monthly' && (a === GM_SOC_MONTHLY || asks.length) ? `<span class="gm-amt-note">= ${a === GM_SOC_MONTHLY ? '$1,709' : fmt$(Math.round(a * 12 * 100) / 100)} a year</span>` : ''}${fmt$(a)}</button>`).join('');
   $gm('gm-custom').hidden = $gm('gm-custom-label').hidden = CFG.other === false;   // the amount box under the buttons: the Form editor can switch it off
   $gm('gm-custom-amt').value = gm.amount ? fmtBox(gm.amount) : ''; fieldErr('gm-custom-amt', 'gm-amt-err', '');
   const h = $gm('gm-lyhint');
