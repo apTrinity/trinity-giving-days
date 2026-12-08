@@ -61,11 +61,37 @@ function nextStartDate(from) {
 
 // The Gift API request for a monthly gift (POST /gift/v1/gifts). date and start_date are the same value on purpose: Blackbaud rejects a
 // start date earlier than the gift date, which happens when one carries a time and the other does not.
+const refText = gift => [gift && gift.tribute_name ? ({ honor: 'In honor of', memory: 'In memory of', support: 'In support of' }[gift.tribute_type] || 'Tribute') + ' ' + gift.tribute_name : '', gift && gift.comments || '']
+  .filter(Boolean).join(' | ').replace(/\s+/g, ' ').slice(0, 250);
+const nyDate = iso => new Date(iso || Date.now()).toLocaleDateString('en-CA', { timeZone: 'America/New_York' });   // YYYY-MM-DD
+
+// The first payment, already charged at checkout, recorded as a payment on the recurring gift. It carries the BBMS transaction id and NO saved-card token,
+// so it records the payment and cannot charge the card.
+function buildFirstPayment(rec, gift, ids, reGiftId) {
+  const amount = Number(gift.amount);
+  const split = { amount: { value: amount }, fund_id: String(ids.fund_id) };
+  if (ids.campaign_id) split.campaign_id = String(ids.campaign_id);
+  if (ids.appeal_id) split.appeal_id = String(ids.appeal_id);
+  const body = {
+    type: 'RecurringGiftPayment',
+    constituent_id: String(rec.constituent_id),
+    amount: { value: amount },
+    date: `${nyDate(gift.created_at)}T00:00:00`,
+    gift_splits: [split],
+    payments: [{ payment_method: 'CreditCard', bbps_transaction_id: String(gift.transaction_id), bbps_configuration_id: ids.bbps_configuration_id }],
+    linked_gifts: [String(reGiftId)],
+    is_anonymous: !!rec.anonymous,
+    lookup_id: `TFPAY-${String(rec.id).slice(0, 8).toUpperCase()}`,
+  };
+  const ref = refText(gift);
+  if (ref) body.reference = ref;
+  return body;
+}
+
 function buildReGift(rec, ids, gift) {
   const day = `${rec.start_date}T00:00:00`;
   const amount = Number(rec.amount);
-  const ref = [gift && gift.tribute_name ? ({ honor: 'In honor of', memory: 'In memory of', support: 'In support of' }[gift.tribute_type] || 'Tribute') + ' ' + gift.tribute_name : '', gift && gift.comments || '']
-    .filter(Boolean).join(' | ').replace(/\s+/g, ' ').slice(0, 250);
+  const ref = refText(gift);
   const split = { amount: { value: amount }, fund_id: String(ids.fund_id) };
   if (ids.campaign_id) split.campaign_id = String(ids.campaign_id);
   if (ids.appeal_id) split.appeal_id = String(ids.appeal_id);
@@ -183,6 +209,44 @@ async function createInRE(id, constituentOverride) {
   }
 }
 
+// Record the first payment (already charged at checkout) as the first payment of the RE recurring gift. Never charges: no card token is sent.
+// The gift's "already in RE" marker (re_synced_at) is claimed first, so the same payment is never recorded twice and never also goes out in the gift import.
+async function recordFirstPayment(id) {
+  const { data: rec, error } = await ctx.supabase.from('gd_recurring').select('*').eq('id', id).maybeSingle();
+  if (error) throw error;
+  if (!rec || rec.status !== 'created' || !rec.re_gift_id) return { ok: false, code: 409, error: 'The recurring gift has to be created in RE first.' };
+  if (rec.is_test) return { ok: false, code: 400, error: 'This was a test gift.' };
+  const { data: gift, error: ge } = await ctx.supabase.from('gd_gifts').select('id, transaction_id, amount, created_at, tribute_type, tribute_name, comments, re_synced_at').eq('id', rec.gift_id).maybeSingle();
+  if (ge) throw ge;
+  if (!gift || !gift.transaction_id) return { ok: false, code: 400, error: 'The first payment could not be found.' };
+  if (gift.re_synced_at) return { ok: false, code: 409, error: 'This payment is already marked as in Raiser\'s Edge (recorded before, or sent with a gift import).' };
+  const claim = await ctx.supabase.from('gd_gifts').update({ re_synced_at: new Date().toISOString() }).eq('id', gift.id).is('re_synced_at', null).select('id').maybeSingle();
+  if (claim.error) throw claim.error;
+  if (!claim.data) return { ok: false, code: 409, error: 'This payment is already being recorded.' };
+  const release = () => ctx.supabase.from('gd_gifts').update({ re_synced_at: null }).eq('id', gift.id);
+  const note = text => ctx.supabase.from('gd_recurring').update({ note: text, updated_at: new Date().toISOString() }).eq('id', id);
+  let ids;
+  try { ids = await resolveIds(); } catch (err) { await release(); return { ok: false, code: 502, error: String(err.message || err).slice(0, 300) }; }
+  const body = buildFirstPayment(rec, gift, ids, rec.re_gift_id);
+  try {
+    const r = await ctx.skyRequest({ method: 'post', url: 'https://api.sky.blackbaud.com/gift/v1/gifts', data: body, headers: { 'Content-Type': 'application/json' } });
+    const payId = r.data && (r.data.id || r.data.gift_id) ? String(r.data.id || r.data.gift_id) : null;
+    await note(`First payment recorded in RE${payId ? ' (RE gift ' + payId + ')' : ''}.`);
+    console.log(`[GD] first payment recorded on RE recurring gift ${rec.re_gift_id} for monthly gift ${id}${payId ? ' (RE gift ' + payId + ')' : ''}`);
+    return { ok: true, re_payment_id: payId };
+  } catch (err) {
+    const st = err.response && err.response.status;
+    const d = err.response && err.response.data;
+    const msg = String((d && (d.message || d.error_name || (Array.isArray(d) && d[0] && d[0].message))) || err.message || 'unknown').slice(0, 300);
+    const definite = !!st && st >= 400 && st < 500 && st !== 408;
+    if (definite) { await release(); console.error(`[GD] first payment for monthly gift ${id} refused by RE:`, st, msg); return { ok: false, code: 422, error: msg }; }
+    // Unclear answer: keep the marker (so it is not also imported) and tell staff to look.
+    await note(`The answer for recording the first payment could not be read (${st || 'no answer'}). Look in RE for lookup ID ${body.lookup_id} before doing anything else. ${msg}`);
+    console.error(`[GD] first payment for monthly gift ${id} not confirmed:`, st || 'no answer', msg);
+    return { ok: false, code: 502, error: 'Blackbaud did not answer clearly. Check Raiser\'s Edge for the payment (lookup ID ' + body.lookup_id + ') before doing anything else.' };
+  }
+}
+
 module.exports = function mountGivingDaysRecurring(app, { supabase, requireAdmin, skyRequest }) {
   ctx = { supabase, skyRequest };
   const fail = (res, err) => { console.error('giving-days-recurring:', err && err.message || err); res.status(500).json({ error: 'Something went wrong. Please try again.' }); };
@@ -193,7 +257,26 @@ module.exports = function mountGivingDaysRecurring(app, { supabase, requireAdmin
     try {
       const { data, error } = await supabase.from('gd_recurring').select(SAFE_COLUMNS).order('created_at', { ascending: false }).limit(500);
       if (error) { if (missingTable(error)) return res.json({ enabled: enabled(), auto: autoCreate(), items: [], needs_sql: true }); throw error; }
-      res.json({ enabled: enabled(), auto: autoCreate(), items: data || [] });
+      const items = data || [];
+      // For created rows: is the first payment already in RE (recorded on the recurring gift, or sent with a gift import)?
+      const giftIds = items.filter(i => i.status === 'created' && i.gift_id).map(i => i.gift_id);
+      if (giftIds.length) {
+        const g = await supabase.from('gd_gifts').select('id, re_synced_at').in('id', giftIds);
+        const synced = new Map(((g && g.data) || []).map(x => [x.id, !!x.re_synced_at]));
+        items.forEach(i => { if (synced.has(i.gift_id)) i.first_payment_in_re = synced.get(i.gift_id); });
+      }
+      res.json({ enabled: enabled(), auto: autoCreate(), items });
+    } catch (err) { fail(res, err); }
+  });
+
+  // Admin: record the first (already charged) payment on the RE recurring gift. Does not charge the card.
+  app.post('/api/admin/gd/recurring/:id/first-payment', requireAdmin, async (req, res) => {
+    const id = String(req.params.id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(id)) return res.status(400).json({ error: 'Not a valid id.' });
+    try {
+      const r = await recordFirstPayment(id);
+      if (!r.ok) return res.status(r.code || 500).json({ error: r.error });
+      res.json({ ok: true, re_payment_id: r.re_payment_id });
     } catch (err) { fail(res, err); }
   });
 
@@ -244,3 +327,5 @@ module.exports.lookupId = lookupId;   // for tests
 module.exports.describeKeys = describeKeys;
 module.exports.nextStartDate = nextStartDate;
 module.exports.buildReGift = buildReGift;
+module.exports.buildFirstPayment = buildFirstPayment;
+module.exports.recordFirstPayment = recordFirstPayment;

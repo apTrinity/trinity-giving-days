@@ -789,7 +789,11 @@ function renderMonthly() {
       act = `<input type="text" inputmode="numeric" class="mo-re" data-i="${i}" value="${esc(r.constituent_id || '')}" placeholder="RE ID, e.g. 12345" aria-label="Raiser's Edge ID" style="width:130px;padding:5px 8px;border:1px solid #cfcac0;border-radius:6px"> <button class="btn small mo-create" data-i="${i}">Create in RE</button> <button class="btn small danger mo-cancel" data-i="${i}">Cancel</button>`;
     } else if (r.status === 'check_in_re') {
       act = `Look in RE for lookup ID <b>TFREC-${esc(String(r.id).slice(0, 8).toUpperCase())}</b>. <button class="btn small mo-found" data-i="${i}">It is in RE</button> <button class="btn small ghost mo-retry" data-i="${i}">It is not: try again</button>`;
-    } else if (r.status === 'created') act = r.re_gift_id ? 'RE gift ' + esc(r.re_gift_id) : 'Created (find it by lookup ID TFREC-' + esc(String(r.id).slice(0, 8).toUpperCase()) + ')';
+    } else if (r.status === 'created') {
+      act = r.re_gift_id ? 'RE gift ' + esc(r.re_gift_id) : 'Created (find it by lookup ID TFREC-' + esc(String(r.id).slice(0, 8).toUpperCase()) + ')';
+      if (r.re_gift_id && r.first_payment_in_re === false) act += `<div style="margin-top:6px"><button class="btn small mo-first" data-i="${i}">Record first payment in RE</button></div>`;
+      else if (r.first_payment_in_re === true) act += '<div class="hint">First payment is in RE</div>';
+    }
     else if (r.status === 'no_token') act = '<button class="btn small danger mo-cancel" data-i="' + i + '">Mark handled</button>';
     return `<tr class="row${i % 2 ? ' alt' : ''}"><td>${esc(new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}</td>
       <td><b>${name}</b><div class="hint">${esc(r.email || '')}${r.constituent_id ? ' · RE ' + esc(r.constituent_id) : ''}</div></td>
@@ -811,6 +815,11 @@ $('mo-list').addEventListener('click', async e => {
       b.disabled = true; b.textContent = 'Creating…';
       await api('POST', '/api/admin/gd/recurring/' + r.id + '/create', { constituent_id: re });
       toast('Created in Raiser\'s Edge.');
+    } else if (b.classList.contains('mo-first')) {
+      if (!confirm(`Record the first payment on the recurring gift in Raiser's Edge?\n\n${who}\n${moMoney(r.amount)} taken ${new Date(r.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}\n\nThis does NOT charge the card again: it only records the payment that was already taken, as the first payment of the recurring gift. It will then no longer go out in the next gift import.`)) return;
+      b.disabled = true; b.textContent = 'Recording…';
+      await api('POST', '/api/admin/gd/recurring/' + r.id + '/first-payment', {});
+      toast('First payment recorded in Raiser\'s Edge.');
     } else if (b.classList.contains('mo-cancel')) {
       if (!confirm(`Mark this monthly gift for ${who} as cancelled / handled? Nothing is created in RE, and no card is charged by us. (If the donor was already told it is set up, tell them.)`)) return;
       await api('PUT', '/api/admin/gd/recurring/' + r.id, { action: 'cancel' }); toast('Marked cancelled.');
