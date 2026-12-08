@@ -249,6 +249,37 @@ html, body { background: #fff; }
   .gm-form { padding: 20px 16px; gap: 24px; }
 }
 
+
+/* Giving levels, shown inline under the amounts */
+.gm-levelsbtn { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 10px; padding: 11px 14px; background: #fff; border: 1px solid var(--border); border-left: 3px solid #0048b2; font: 700 12px 'Open Sans', sans-serif; letter-spacing: .1em; text-transform: uppercase; color: #0048b2; text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
+.gm-levelsbtn:hover { background: var(--navy-10); border-color: #0048b2; }
+.gm-levelsbtn:focus-visible { outline: 3px solid rgba(0, 72, 178, .35); outline-offset: 2px; }
+.gm-levelsbtn svg { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.gm-lv-txt { flex: 1; }
+.gm-lv-chev { transition: transform .2s; }
+.gm-levelsbtn[aria-expanded="true"] .gm-lv-chev { transform: rotate(180deg); }
+.gm-levelspanel { margin-top: 10px; padding: 14px 16px; background: #fff; border: 1px solid var(--border); border-top: 3px solid var(--trinity-yellow); display: flex; flex-direction: column; gap: 10px; }
+.gm-levelspanel h3 { font-family: 'Lora', serif; font-size: 17px; font-weight: 600; color: var(--ink); }
+.gm-levelspanel p { font-size: 12.5px; color: var(--ink-mid); line-height: 1.5; margin-top: -4px; }
+
+/* School-site theme: the form takes the look of trinityschoolnyc.org (its blue #0048b2, gold #bf890d, gray rules, Lora + Open Sans). Remaps the colors above; last, so it wins. */
+:root {
+  --navy: #0048b2;
+  --trinity-yellow: #bf890d;
+  --ink: #2b2b2b; --ink-mid: #5e5e5e; --ink-muted: #5e5e5e;
+  --cream: #fff; --paper-2: #f0f0f0;
+  --border: #dadada; --border-lt: #eeeeee;
+  --navy-10: color-mix(in srgb, #0048b2 8%, white);
+  --yellow-15: color-mix(in srgb, #bf890d 12%, white);
+}
+html, body { background: #fff; }
+.gm-pay { background: #0048b2; color: #fff; }
+.gm-pay:hover { background: #00388c; }
+.gm-steps li.done b { color: #fff; }
+.gm-steps li.cur b { background: #fff; border-color: #0048b2; color: #0048b2; box-shadow: 0 0 0 3px rgba(0, 72, 178, .18); }
+.gm-counts i { color: #fff; }
+.gm-rung.on::before { background: #fff; border-color: #0048b2; box-shadow: 0 0 0 3px rgba(0, 72, 178, .18); }
+.gm-stephead h3, .gm-thanks h2 { color: var(--ink); }
 </style>
 </head>
 <body>
@@ -295,6 +326,12 @@ html, body { background: #fff; }
         <div class="gm-amts" id="gm-amts"></div>
         <div class="gm-lyhint" id="gm-lyhint" hidden></div>
         <div class="gm-levelline" id="gm-levelline"></div>
+        <button type="button" class="gm-levelsbtn" id="gm-levelsbtn" aria-expanded="false" aria-controls="gm-levelspanel"><svg class="gm-lv-ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-5M12 20V9M19 20V4"/></svg><span class="gm-lv-txt">See giving levels</span><svg class="gm-lv-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+        <div class="gm-levelspanel" id="gm-levelspanel" hidden>
+          <h3>Giving levels</h3>
+          <p id="gm-levels-intro"></p>
+          <div class="gm-ladders" id="gm-ladders"></div>
+        </div>
         <div class="gm-custom" id="gm-custom" hidden><input class="gm-input" id="gm-custom-amt" type="number" min="5" step="0.01" inputmode="decimal" placeholder="Enter amount" aria-label="Other amount"></div>
         <div class="gm-fielderr" id="gm-amt-err" hidden></div>
         <p class="gm-recur-note" id="gm-recur-note" hidden></p>
@@ -311,8 +348,10 @@ html, body { background: #fff; }
           <button type="button" class="gm-chip" data-aff="grandparent">Grandparent</button>
           <button type="button" class="gm-chip" data-aff="friend">Friend</button>
         </div>
+        <div hidden id="gm-hidden-pickers">   <!-- not asked on this form; filled only from a recognized donor's record -->
         <div class="gm-subfield" data-sub="alumni" hidden><label for="gm-class-year">Class year</label><select class="gm-select" id="gm-class-year"></select></div>
         <div class="gm-subfield" data-sub="current_parent" hidden><span class="gm-sublabel">Child's grade (select all that apply)</span><div class="gm-grades" id="gm-grades"></div></div>
+        </div>
       </div>
 
       <div data-step="2">
@@ -473,8 +512,7 @@ function gmBuildAmounts() {
     '<button type="button" class="gm-amt" data-amt="other">Other</button>';
   $gm('gm-custom').hidden = true;
   const h = $gm('gm-lyhint');
-  h.hidden = !(ASK.on && ly);
-  h.textContent = ly ? `Your gift last year: ${fmt$(ly)}` : '';
+  h.hidden = true; h.textContent = '';   // last year's gift still personalizes the amounts, but this form does not show it
 }
 (function buildGiftForm() {
   gmBuildAmounts();
@@ -550,11 +588,39 @@ function gmUpdate() {
     .map(sec => `${sec.key === 'society' ? '1709 Society' : sec.key === 'bluegold' ? 'Blue & Gold Club' : 'Friends of Trinity'}, ${sec.tiers[L.hit[sec.key]][0]} level`);
   $gm('gm-levelline').textContent = earned.length ? 'Your gift: ' + earned.join(' · ') : '';
   $gm('gm-levelline').classList.toggle('in', L.hit.society !== undefined || L.hit.bluegold !== undefined);
+  $gm('gm-levels-intro').textContent = gmLead() ? 'Your gift of $1,709 or more includes membership in the 1709 Society.' : L.young
+    ? `As a member of the Class of ${L.cy}, your gift of ${L.cy >= 2017 ? '$100' : '$250'} or more includes membership in the 1709 Society\u2019s Blue & Gold Club.`
+    : 'Every gift counts. Your gift of $1,709 or more includes membership in the 1709 Society.';
+  // With a last-year gift, show only the levels near it (and the level this gift reaches); leadership donors see the full 1709 Society list
+  const near = (tiers, cur) => {
+    const ly = ME && ME.ly;
+    if (!ASK.on || !ly || gmLead()) return [0, tiers.length - 1];
+    const i = tiers.findIndex(t => ly >= t[1]), k = i === -1 ? tiers.length : i;
+    let lo = Math.max(0, k - ASK.steps), hi = Math.min(tiers.length - 1, k + ASK.steps);
+    if (cur !== undefined) { lo = Math.min(lo, cur); hi = Math.max(hi, cur); }
+    return [lo, hi];
+  };
+  $gm('gm-ladders').innerHTML = L.sections.map(sec => {
+    const cur = L.hit[sec.key], [lo, hi] = near(sec.tiers, cur);
+    const rows = sec.tiers.map((t, i) => {
+      if (i < lo || i > hi) return '';
+      const cls = i === cur ? ' on' : cur !== undefined && i > cur ? ' reached' : '';
+      return `<div class="gm-rung${cls}"><span>${t[0]}</span><span>${t[2]}</span></div>`;
+    }).join('');
+    return rows ? `<div><div class="gm-sec-title">${sec.title}</div><div class="gm-ladder">${rows}</div></div>` : '';
+  }).join('');
   $gm('gm-pay-amt').textContent = a ? fmt$(a) : '$—';
   $gm('gm-pay-word').textContent = gm.freq === 'monthly' ? 'monthly gift' : 'gift';
   gmRecurNote();
   $gm('gm-pay').disabled = !a;
 }
+
+$gm('gm-levelsbtn').addEventListener('click', () => {
+  const open = $gm('gm-levelspanel').hidden;
+  $gm('gm-levelspanel').hidden = !open;
+  $gm('gm-levelsbtn').setAttribute('aria-expanded', String(open));
+  $gm('gm-levelsbtn').querySelector('.gm-lv-txt').textContent = open ? 'Hide giving levels' : 'See giving levels';
+});
 
 $gm('gm-amts').addEventListener('click', e => {
   const b = e.target.closest('.gm-amt'); if (!b) return;
@@ -780,8 +846,6 @@ $gm('gm-pay').addEventListener('click', () => {
   if (!first || !last || !email || emailMsg(email)) { gmSetStep(1); return gmNext(); }   // backstop: step 2 should never be reached without a name and email
   if (!gm.amount || gm.amount < GM_MIN_GIFT) { (document.querySelector('.gm-amt.on') || document.querySelector('.gm-amt') || {focus() {}}).focus(); return gmError(gm.amount ? 'The minimum gift is $' + GM_MIN_GIFT + '.' : 'Please choose or enter a gift amount.'); }
   if (gm.amount > 1000000) return gmError('For a gift over $1,000,000, please contact the Advancement Office at (212) 932-6860.');
-  const alum = document.querySelector('#gm-affs [data-aff="alumni"].on');
-  if (alum && !$gm('gm-class-year').value) { $gm('gm-class-year').focus(); return gmError('Please select your class year.'); }
   const x = gmExtras();
   if (x.address && !x.city) { $gm('gm-city').focus(); return gmError('Please add your city, or clear the street address.'); }
   if (x.address && isUS() && (!x.state || !x.zip)) { ($gm(x.state ? 'gm-zip' : 'gm-state')).focus(); return gmError('Please add your state and ZIP code, or clear the street address.'); }
