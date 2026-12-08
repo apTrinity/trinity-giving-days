@@ -1,9 +1,15 @@
-<iframe id="trinity-fund-form" src="https://giving.trinityschoolnyc.org/give?src=trinity-fund-page" title="Make a gift to the Trinity Fund" style="width:100%;height:900px;border:0;display:block" loading="lazy"></iframe>
+<iframe id="trinity-fund-form" src="https://giving.trinityschoolnyc.org/give?src=trinity-fund-page" title="Make a gift to the Trinity Fund" scrolling="no" style="width:100%;height:900px;border:0;display:block" loading="lazy"></iframe>
 <script>
 addEventListener('message', function (e) {
   if (e.origin !== 'https://giving.trinityschoolnyc.org' || !e.data || e.data.source !== 'trinity-fund-form') return;
   var f = document.getElementById('trinity-fund-form');
-  if (e.data.type === 'height') f.style.height = Math.max(400, e.data.height) + 'px';
-  if (e.data.type === 'scroll-top') f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (e.data.type === 'height') {
+    f.style.height = Math.max(400, e.data.height) + 'px';
+    e.source.postMessage({ source: 'trinity-fund-parent', type: 'fit' }, e.origin);   // tells the form it is being fitted, so it never scrolls inside the frame
+  }
+  if (e.data.type === 'scroll-top') {   // bring the form into view, but only if its top is not already comfortably on screen
+    var top = f.getBoundingClientRect().top;
+    if (top < 0 || top > innerHeight * 0.6) f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
 });
 </script>

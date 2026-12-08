@@ -280,6 +280,9 @@ html, body { background: #fff; }
 .gm-counts i { color: #fff; }
 .gm-rung.on::before { background: #fff; border-color: #0048b2; box-shadow: 0 0 0 3px rgba(0, 72, 178, .18); }
 .gm-stephead h3, .gm-thanks h2 { color: var(--ink); }
+
+/* Inside a frame that the school's page keeps exactly as tall as this form: nothing here ever scrolls */
+html.fit, html.fit body { overflow: hidden; }
 </style>
 </head>
 <body>
@@ -483,8 +486,13 @@ const ME0 = ME;
 
 // ── Talking to the school's page around us (it resizes the frame and scrolls it into view) ──
 const embedded = window.parent !== window;
-const toParent = type => { if (embedded) { try { window.parent.postMessage({ source: 'trinity-fund-form', type, height: Math.ceil(document.body.offsetHeight) }, '*'); } catch (e) { /* no parent to tell */ } } };
-if (embedded && typeof ResizeObserver === 'function') new ResizeObserver(() => toParent('height')).observe(document.body);
+// The page's own height (the <html> box, which is the content and never less), so the frame can shrink as well as grow.
+const pageHeight = () => Math.ceil(document.documentElement.getBoundingClientRect().height);
+const toParent = type => { if (embedded) { try { window.parent.postMessage({ source: 'trinity-fund-form', type, height: pageHeight() }, '*'); } catch (e) { /* no parent to tell */ } } };
+if (embedded && typeof ResizeObserver === 'function') { const ro = new ResizeObserver(() => toParent('height')); ro.observe(document.documentElement); ro.observe(document.body); }
+// When the school's page answers that it is resizing this frame to fit, switch off scrolling inside the frame: the frame is always exactly as tall as the form, so there is nothing to scroll.
+// Without that answer (the fixed-height embed) the frame keeps its own scrollbar, as it must.
+window.addEventListener('message', e => { if (e.source === window.parent && e.data && e.data.source === 'trinity-fund-parent' && e.data.type === 'fit') document.documentElement.classList.add('fit'); });
 window.addEventListener('load', () => toParent('height'));
 
 // Amount buttons. With an Ask A or Ask B they are last year's gift, Ask A and Ask B (as on the parents page).
