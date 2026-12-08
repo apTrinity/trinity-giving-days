@@ -382,7 +382,7 @@
           <div class="fe-card">
             <h3>Parts of the form</h3>
             <p class="hint">Untick to hide a part. Name, email, gift amount and name on card are always asked.</p>
-            <div class="fe-row" style="grid-template-columns:auto 1fr;margin-bottom:12px"><span>Giving levels</span><select id="fe-levels" aria-label="Giving levels: how they start"><option value="closed">Closed to start (donors click "See giving levels")</option><option value="open">Open to start (the levels are showing)</option><option value="hidden">Not shown at all</option></select></div>
+            <div class="fe-row" style="grid-template-columns:auto 1fr;margin-bottom:12px"><span>Giving levels</span><select id="fe-levels" aria-label="Giving levels: how they start"><option value="open">Open to start (the levels are showing)</option><option value="closed">Closed to start (donors click "See giving levels")</option><option value="hidden">Not shown at all</option></select></div>
             <label class="check" style="margin-top:8px"><input type="checkbox" id="fe-s-connection"> "How are you connected to Trinity?" buttons</label>
             <label class="check" style="margin-top:8px"><input type="checkbox" id="fe-s-address"> Mailing address</label>
             <div class="fe-sub"><label class="check"><input type="checkbox" id="fe-addr-req"> Make the mailing address required</label></div>
@@ -854,7 +854,7 @@ function feRead() {
   if (!$('fe-other').checked) c.other = false;
   const text = {}; FE_TEXT.forEach(([k]) => { const v = $('fe-t-' + k).value.replace(/\s+/g, ' ').trim(); if (v) text[k] = v; }); if (Object.keys(text).length) c.text = text;
   const show = {}; FE_SHOW.forEach(k => { if (!$('fe-s-' + k).checked) show[k] = false; }); if (Object.keys(show).length) c.show = show;
-  const lv = $('fe-levels').value; if (lv === 'hidden') { show.levels = false; c.show = show; } else if (lv === 'open') c.levels_start = 'open';
+  const lv = $('fe-levels').value; if (lv === 'hidden') { show.levels = false; c.show = show; } else if (lv === 'closed') c.levels_start = 'closed';
   if ($('fe-addr-req').checked && show.address !== false) c.address_required = true;
   const tt = {};
   ['honor', 'memory'].forEach(k => { const e = {}; if (!$('fe-tt-' + k).checked) e.on = false; const l = $('fe-tl-' + k).value.replace(/\s+/g, ' ').trim(); if (l) e.label = l; if (Object.keys(e).length) tt[k] = e; });
@@ -870,7 +870,7 @@ function feWrite(c) {
   FE_TEXT.forEach(([k]) => { $('fe-t-' + k).value = (c.text || {})[k] || ''; });
   FE_SHOW.forEach(k => { $('fe-s-' + k).checked = (c.show || {})[k] !== false; });
   $('fe-addr-req').checked = !!c.address_required;
-  $('fe-levels').value = (c.show || {}).levels === false ? 'hidden' : c.levels_start === 'open' ? 'open' : 'closed';
+  $('fe-levels').value = (c.show || {}).levels === false ? 'hidden' : c.levels_start === 'closed' ? 'closed' : 'open';
   ['honor', 'memory'].forEach(k => { const t = (c.tribute_types || {})[k] || {}; $('fe-tt-' + k).checked = t.on !== false; $('fe-tl-' + k).value = t.label || ''; });
   feChanged();
 }

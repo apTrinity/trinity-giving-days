@@ -36,7 +36,7 @@ function sanitize(input) {
   for (const k of SHOW_KEYS) if (src.show && src.show[k] === false) show[k] = false;   // only "hidden" is stored; everything else shows
   if (Object.keys(show).length) out.show = show;
   if (src.address_required === true && show.address !== false) out.address_required = true;
-  if (src.levels_start === 'open' && show.levels !== false) out.levels_start = 'open';   // the giving-levels panel starts open (closed is the built-in)
+  if (src.levels_start === 'closed' && show.levels !== false) out.levels_start = 'closed';   // the giving-levels panel starts closed (open is the built-in)
   const tt = {};
   for (const k of TRIBUTE_KEYS) {
     const t = src.tribute_types && src.tribute_types[k];
