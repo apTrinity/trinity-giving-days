@@ -74,6 +74,7 @@ function buildReGift(rec, ids, gift) {
     constituent_id: String(rec.constituent_id),
     amount: { value: amount },
     date: day,
+    post_status: 'DoNotPost',   // RE refuses a recurring gift with any other post status (its payments post as they are charged)
     gift_splits: [split],
     payments: [{ payment_method: 'CreditCard', account_token: rec.account_token, bbps_configuration_id: ids.bbps_configuration_id }],
     recurring_gift_schedule: { frequency: rec.frequency || 'MONTHLY', start_date: day },
