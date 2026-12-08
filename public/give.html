@@ -514,7 +514,11 @@ function gmAsks() {
 const gmLead = () => !!(ME && ME.leadership);   // leadership appeal code (1A / 1B): the lower giving levels are left out
 function gmAmountList() {
   const ly = ME && ME.ly;
-  if (gmAsks().length && (ME.ask_a || ME.ask_b)) return gmAsks();
+  if (gmAsks().length && (ME.ask_a || ME.ask_b)) {
+    if (!(RECURRING && gm.freq === 'monthly')) return gmAsks();
+    // The personal asks are yearly-size gifts: Monthly offers each one split over twelve months, rounded up to whole dollars
+    return [...new Set(gmAsks().map(a => Math.max(GM_MIN_GIFT, Math.ceil(a / 12))))].sort((x, y) => x - y);
+  }
   const base = gmBase();
   if (gmLead() && !ly) { const hi = base.filter(a => a >= 1709); return hi.length ? hi : base; }
   if (!ASK.on || !ly) return base;
@@ -525,7 +529,7 @@ function gmAmountList() {
 }
 // Choosing One-time or Monthly shows that kind's preset amounts (when the editor gave monthly its own); the amount already picked stays picked if it is in the new list
 function gmFreqAmounts() {
-  if (ME && (ME.ask_a || ME.ask_b)) return;
+  if (ME && (ME.ask_a || ME.ask_b)) { gmBuildAmounts(); gmUpdate(); return; }   // personal asks: show this kind's version of them, middle one chosen
   const keep = gm.amount, typed = $gm('gm-custom-amt').value;   // an amount already chosen or typed stays, whether or not the new list has a button for it
   gmBuildAmounts();
   if (keep) { gm.amount = keep; $gm('gm-custom-amt').value = typed || String(keep); gmMarkAmt(); }
@@ -535,7 +539,7 @@ const GM_SOC_MONTHLY = Math.ceil(1709 / 12 * 100) / 100;   // $142.42 a month = 
 function gmBuildAmounts() {
   const ly = ME && ME.ly, list = gmAmountList().slice();
   if (RECURRING && gm.freq === 'monthly' && !(ME && (ME.ask_a || ME.ask_b)) && !gmLead() && !list.some(v => v * 12 >= 1709 && v <= GM_SOC_MONTHLY)) { list.push(GM_SOC_MONTHLY); list.sort((x, y) => x - y); }   // the 1709 Society callout rides on its own preset button
-  const asks = (ME && (ME.ask_a || ME.ask_b)) ? gmAsks() : [];
+  const asks = (ME && (ME.ask_a || ME.ask_b)) ? list : [];
   gm.amount = asks.length ? asks[Math.floor((asks.length - 1) / 2)] : ASK.on && ly ? ly : 0;   // the middle ask is pre-selected for a donor with personal asks; nobody else starts with an amount chosen
   $gm('gm-amts').style.setProperty('--cols', list.length <= 4 ? Math.max(list.length, 1) : list.length <= 6 ? 3 : 4);
   $gm('gm-amts').innerHTML = list.map(a => `<button type="button" class="gm-amt${a === gm.amount ? ' on' : ''}" data-amt="${a}">${RECURRING && gm.freq === 'monthly' && a === GM_SOC_MONTHLY ? '<span class="gm-amt-note">= $1,709 a year</span>' : ''}${fmt$(a)}</button>`).join('');
