@@ -24,10 +24,10 @@ const clean = (v, max) => typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007
 function sanitize(input) {
   const src = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
   const out = {};
-  if (Array.isArray(src.amounts)) {
-    const list = [...new Set(src.amounts.map(Number).filter(n => Number.isFinite(n) && n >= MIN_AMOUNT && n <= MAX_AMOUNT).map(n => Math.round(n * 100) / 100))].sort((a, b) => a - b).slice(0, MAX_AMOUNTS);
-    if (list.length) out.amounts = list;
-  }
+  const amountList = a => Array.isArray(a) ? [...new Set(a.map(Number).filter(n => Number.isFinite(n) && n >= MIN_AMOUNT && n <= MAX_AMOUNT).map(n => Math.round(n * 100) / 100))].sort((x, y) => x - y).slice(0, MAX_AMOUNTS) : [];
+  const once = amountList(src.amounts), monthly = amountList(src.amounts_monthly);
+  if (once.length) out.amounts = once;
+  if (monthly.length) out.amounts_monthly = monthly;   // blank = a monthly gift offers the same amounts as a one-time gift
   if (src.other === false) out.other = false;
   const text = {};
   for (const [k, max] of Object.entries(TEXT_LIMITS)) { const v = clean(src.text && src.text[k], max); if (v) text[k] = v; }

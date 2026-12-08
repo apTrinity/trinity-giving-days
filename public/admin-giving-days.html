@@ -366,7 +366,9 @@
           <div class="fe-card">
             <h3>Gift amounts</h3>
             <p class="hint">The preset buttons, smallest first. Separate with commas, no $ signs. Donors with their own suggested amounts (from last year's gift) still see those.</p>
-            <input type="text" id="fe-amounts" autocomplete="off" aria-label="Preset gift amounts">
+            <div class="fe-row" style="grid-template-columns:130px 1fr"><span>One-time gifts</span><input type="text" id="fe-amounts" autocomplete="off" aria-label="Preset amounts for one-time gifts"></div>
+            <div class="fe-row" style="grid-template-columns:130px 1fr;margin-bottom:0"><span>Monthly gifts</span><input type="text" id="fe-amounts-m" autocomplete="off" aria-label="Preset amounts for monthly gifts"></div>
+            <p class="hint" style="margin:4px 0 0 140px" id="fe-m-hint">Leave the monthly box blank to offer the same amounts as one-time gifts. Monthly shows on the form only while it is switched on.</p>
             <div class="fe-note" id="fe-amounts-note" hidden></div>
             <label class="check" style="margin-top:10px"><input type="checkbox" id="fe-other"> Show the "Other" button, so donors can type their own amount</label>
           </div>
@@ -848,6 +850,7 @@ const feAmountsOf = txt => { const bad = []; const ok = []; String(txt || '').sp
 function feRead() {
   const c = {};
   const a = feAmountsOf($('fe-amounts').value); if (a.list.length) c.amounts = a.list;
+  const am = feAmountsOf($('fe-amounts-m').value); if (am.list.length) c.amounts_monthly = am.list;
   if (!$('fe-other').checked) c.other = false;
   const text = {}; FE_TEXT.forEach(([k]) => { const v = $('fe-t-' + k).value.replace(/\s+/g, ' ').trim(); if (v) text[k] = v; }); if (Object.keys(text).length) c.text = text;
   const show = {}; FE_SHOW.forEach(k => { if (!$('fe-s-' + k).checked) show[k] = false; }); if (Object.keys(show).length) c.show = show;
@@ -862,6 +865,7 @@ function feRead() {
 function feWrite(c) {
   c = c || {};
   $('fe-amounts').value = (c.amounts || []).join(', ');
+  $('fe-amounts-m').value = (c.amounts_monthly || []).join(', ');
   $('fe-other').checked = c.other !== false;
   FE_TEXT.forEach(([k]) => { $('fe-t-' + k).value = (c.text || {})[k] || ''; });
   FE_SHOW.forEach(k => { $('fe-s-' + k).checked = (c.show || {})[k] !== false; });
@@ -874,9 +878,9 @@ let feTimer = null;
 function feChanged() {
   $('fe-addr-req').disabled = !$('fe-s-address').checked;
   ['honor', 'memory'].forEach(k => { $('fe-tt-' + k).disabled = !$('fe-s-tribute').checked; $('fe-tl-' + k).disabled = !$('fe-s-tribute').checked || !$('fe-tt-' + k).checked; });
-  const a = feAmountsOf($('fe-amounts').value), n = $('fe-amounts-note');
-  n.hidden = !(a.bad.length || a.more);
-  n.textContent = a.bad.length ? `Not used: ${a.bad.join(', ')} (amounts must be numbers from $5 up).` : 'Only the first 10 amounts are used.';
+  const a = feAmountsOf($('fe-amounts').value), am = feAmountsOf($('fe-amounts-m').value), n = $('fe-amounts-note'), bad = [...a.bad, ...am.bad];
+  n.hidden = !(bad.length || a.more || am.more);
+  n.textContent = bad.length ? `Not used: ${bad.join(', ')} (amounts must be numbers from $5 up).` : 'Only the first 10 amounts are used.';
   const dirty = JSON.stringify(feRead()) !== JSON.stringify(FE.published);
   $('fe-state').className = dirty ? 'fe-dirty' : 'fe-clean';
   $('fe-state').textContent = !FE.loaded ? 'Loading…' : dirty ? 'You have changes that are not published yet.' : 'What you see is what donors see.';
@@ -890,10 +894,12 @@ window.addEventListener('message', e => {
   FE.defaults = e.data.defaults || {};
   FE_TEXT.forEach(([k]) => { $('fe-t-' + k).placeholder = FE.defaults[k] || ''; });
   $('fe-amounts').placeholder = (FE.defaults.amounts || []).join(', ');
+  $('fe-amounts-m').placeholder = 'same as one-time';
+  $('fe-m-hint').textContent = FE.defaults.recurring ? 'Leave the monthly box blank to offer the same amounts as one-time gifts. To see monthly amounts in the preview, click Monthly on step 2.' : 'Monthly gifts are switched off on the form right now (GD_RECURRING on Render), so these amounts do not show yet. Leave blank to use the one-time amounts.';
   $('fe-tl-honor').placeholder = FE.defaults.tribute_honor || ''; $('fe-tl-memory').placeholder = FE.defaults.tribute_memory || '';
   fePush();
 });
-const feSummary = c => { const bits = []; if (c.amounts) bits.push('amounts'); if (c.other === false) bits.push('no Other button'); if (c.text) bits.push(Object.keys(c.text).length + ' wording'); if (c.show) bits.push(Object.keys(c.show).length + ' hidden'); if (c.address_required) bits.push('address required'); if (c.tribute_types) bits.push('tribute choices'); return bits.length ? bits.join(', ') : 'Built-in form (no settings)'; };
+const feSummary = c => { const bits = []; if (c.amounts) bits.push('amounts'); if (c.amounts_monthly) bits.push('monthly amounts'); if (c.other === false) bits.push('no Other button'); if (c.text) bits.push(Object.keys(c.text).length + ' wording'); if (c.show) bits.push(Object.keys(c.show).length + ' hidden'); if (c.address_required) bits.push('address required'); if (c.tribute_types) bits.push('tribute choices'); return bits.length ? bits.join(', ') : 'Built-in form (no settings)'; };
 function feRenderHistory() {
   const el = $('fe-history');
   if (!FE.history.length) { el.innerHTML = '<div class="empty" style="padding:10px;text-align:left">No earlier versions yet.</div>'; return; }

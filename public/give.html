@@ -455,6 +455,8 @@ let ASK = { on: true, steps: 2 };   // show only levels near last year's gift
 
 const GM_MIN_GIFT = 5;   // smallest online gift (the server enforces it too: GD_MIN_GIFT in giving-days-gifts.js)
 let GM_AMOUNTS = [100, 250, 500, 1709, 2500, 5000, 10000];   // the Form editor can replace these (gmApplyForm)
+let GM_AMOUNTS_M = null;   // separate preset amounts for a monthly gift, if the Form editor sets them (null = the same as above)
+const gmBase = () => RECURRING && gm.freq === 'monthly' && GM_AMOUNTS_M ? GM_AMOUNTS_M : GM_AMOUNTS;
 // Giving levels, highest first. [name, minimum, label]
 const GM_SOCIETY = [
   ['William Huddleston Circle', 100000, '$100,000+'],
@@ -511,12 +513,23 @@ const gmLead = () => !!(ME && ME.leadership);   // leadership appeal code (1A / 
 function gmAmountList() {
   const ly = ME && ME.ly;
   if (gmAsks().length && (ME.ask_a || ME.ask_b)) return gmAsks();
-  if (gmLead() && !ly) { const hi = GM_AMOUNTS.filter(a => a >= 1709); return hi.length ? hi : GM_AMOUNTS; }
-  if (!ASK.on || !ly) return GM_AMOUNTS;
-  const all = new Set([...GM_AMOUNTS, 25, 50]);
+  const base = gmBase();
+  if (gmLead() && !ly) { const hi = base.filter(a => a >= 1709); return hi.length ? hi : base; }
+  if (!ASK.on || !ly) return base;
+  const all = new Set([...base, 25, 50]);
   [GM_SOCIETY, GM_FRIENDS, GM_BLUEGOLD].forEach(L => L.forEach(t => { if (t[1] % 25 === 0 || t[1] === 1709) all.add(t[1]); }));   // round level starts only (not $101)
   const near = [...all].filter(v => Math.abs(v - ly) / ly > 0.05).sort((a, b) => a - b);   // skip amounts almost the same as last year's
   return [...near.filter(v => v < ly).slice(-ASK.steps), ly, ...near.filter(v => v > ly).slice(0, ASK.steps)];
+}
+// Choosing One-time or Monthly shows that kind's preset amounts (when the editor gave monthly its own); the amount already picked stays picked if it is in the new list
+function gmFreqAmounts() {
+  if (!GM_AMOUNTS_M || (ME && (ME.ask_a || ME.ask_b))) return;
+  const keep = gm.amount, wasOther = !!document.querySelector('.gm-amt.on[data-amt="other"]');
+  gmBuildAmounts();
+  const btn = [...document.querySelectorAll('.gm-amt')].find(b => +b.dataset.amt === keep);
+  if (wasOther) { document.querySelectorAll('.gm-amt').forEach(b => b.classList.toggle('on', b.dataset.amt === 'other')); $gm('gm-custom').hidden = false; gm.amount = keep; }
+  else if (btn) { document.querySelectorAll('.gm-amt').forEach(b => b.classList.toggle('on', b === btn)); gm.amount = keep; }
+  gmUpdate();
 }
 function gmBuildAmounts() {
   const ly = ME && ME.ly, list = gmAmountList();
@@ -971,6 +984,7 @@ if (RECURRING) {
   $gm('gm-freq').addEventListener('click', e => {
     const b = e.target.closest('.gm-freqbtn'); if (!b) return;
     gm.freq = b.dataset.freq;
+    gmFreqAmounts();
     document.querySelectorAll('.gm-freqbtn').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
     gmUpdate();
   });
@@ -1006,15 +1020,16 @@ function gmApplyForm(cfg) {
   off('gm-sec-options', noTribute && hidCfg('anonymous'));
   // Amounts and the Other button
   const amts = Array.isArray(CFG.amounts) && CFG.amounts.length ? CFG.amounts : DEF.amounts;
-  const redo = JSON.stringify(amts) !== JSON.stringify(GM_AMOUNTS) || (CFG.other === false) !== !document.querySelector('.gm-amt[data-amt="other"]');
-  GM_AMOUNTS = amts;
+  const amtsM = Array.isArray(CFG.amounts_monthly) && CFG.amounts_monthly.length ? CFG.amounts_monthly : null;
+  const redo = JSON.stringify(amts) !== JSON.stringify(GM_AMOUNTS) || JSON.stringify(amtsM) !== JSON.stringify(GM_AMOUNTS_M) || (CFG.other === false) !== !document.querySelector('.gm-amt[data-amt="other"]');
+  GM_AMOUNTS = amts; GM_AMOUNTS_M = amtsM;
   if (redo) { gmBuildAmounts(); gmUpdate(); }
 }
 const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 (function captureDefaults() {   // what the page says before any setting is applied: the editor shows these as its starting values
   const g = id => $gm(id).textContent;
   Object.assign(DEF, { intro_title: g('gm-intro-title'), intro_text: g('gm-intro-text'), address_label: g('gm-address-label'), address_hint: g('gm-address-hint'), comments_label: g('gm-comments-label'), comments_hint: g('gm-comments-hint'),
-    tribute_check: g('gm-tribute-text'), anon_check: g('gm-anon-text'), amounts: GM_AMOUNTS.slice(), tribute_honor: 'In honor of', tribute_memory: 'In memory of' });
+    tribute_check: g('gm-tribute-text'), anon_check: g('gm-anon-text'), amounts: GM_AMOUNTS.slice(), recurring: RECURRING, tribute_honor: 'In honor of', tribute_memory: 'In memory of' });
 })();
 gmApplyForm(GD.form);
 // Inside the admin Form editor (same site, framed) the page shows unsaved settings as they are typed, and reports its built-in wording back
