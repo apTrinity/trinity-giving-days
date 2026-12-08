@@ -358,7 +358,7 @@ html.fit, html.fit body { overflow: hidden; }
       </div>
 
       <div data-step="2">
-        <span class="gm-label">Mailing address <span class="gm-opt">(optional)</span></span>
+        <span class="gm-label">Mailing address <span class="gm-opt">(optional, and please provide if you've recently moved)</span></span>
         <div class="gm-stack">
           <input class="gm-input" id="gm-country" list="gm-countries" value="United States" autocomplete="country-name" aria-label="Country">
           <datalist id="gm-countries"><option value="United States"><option value="Canada"><option value="United Kingdom"><option value="Australia"><option value="France"><option value="Germany"><option value="Hong Kong"><option value="India"><option value="Ireland"><option value="Italy"><option value="Japan"><option value="Mexico"><option value="Singapore"><option value="Spain"><option value="Switzerland"></datalist>
@@ -380,10 +380,10 @@ html.fit, html.fit body { overflow: hidden; }
       <div data-step="2">
         <span class="gm-label">Gift options</span>
         <div class="gm-stack">
-          <label class="gm-check"><input type="checkbox" id="gm-tribute"> This gift is in honor, memory, or support of someone</label>
+          <label class="gm-check"><input type="checkbox" id="gm-tribute"> This gift is in honor or in memory of someone</label>
           <div class="gm-subfield" id="gm-tribute-box" hidden>
             <label for="gm-tribute-type">This gift is</label>
-            <select class="gm-select" id="gm-tribute-type"><option value="honor">In honor of</option><option value="memory">In memory of</option><option value="support">In support of</option></select>
+            <select class="gm-select" id="gm-tribute-type"><option value="honor">In honor of</option><option value="memory">In memory of</option></select>
             <label for="gm-tribute-name">Name</label>
             <input class="gm-input" id="gm-tribute-name" maxlength="200" placeholder="Who is this gift for?" autocomplete="off">
           </div>
@@ -857,7 +857,7 @@ $gm('gm-pay').addEventListener('click', () => {
   const x = gmExtras();
   if (x.address && !x.city) { $gm('gm-city').focus(); return gmError('Please add your city, or clear the street address.'); }
   if (x.address && isUS() && (!x.state || !x.zip)) { ($gm(x.state ? 'gm-zip' : 'gm-state')).focus(); return gmError('Please add your state and ZIP code, or clear the street address.'); }
-  if ($gm('gm-tribute').checked && !x.tribute_name) { $gm('gm-tribute-name').focus(); return gmError('Please enter the name of the person this gift honors, remembers or supports.'); }
+  if ($gm('gm-tribute').checked && !x.tribute_name) { $gm('gm-tribute-name').focus(); return gmError('Please enter the name of the person this gift honors or remembers.'); }
   if (gm.configFailed) return gmError('We could not reach the payment system. Please refresh this page and try again.');
   if (!gm.checkout || !gm.ready) return gmError('The payment system is still loading. Please try again in a moment.');
   gmError('');
