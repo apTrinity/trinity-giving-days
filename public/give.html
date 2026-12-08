@@ -224,6 +224,8 @@ html, body { background: #fff; }
 .gm-levelline { display: block; margin-top: 10px; font-size: 12.5px; font-weight: 600; color: var(--ink-mid); padding: 8px 12px; background: var(--paper-2); }
 .gm-levelline.in { background: var(--navy-10); color: var(--navy); }
 .gm-levelline:empty { display: none; }
+.gm-amt .gm-amt-note { display: block; font-size: 10.5px; font-weight: 600; line-height: 1.2; margin-bottom: 2px; }
+.gm-amt:has(.gm-amt-note) { padding-top: 6px; padding-bottom: 6px; }
 .gm-opt { font-weight: 400; text-transform: none; letter-spacing: 0; }
 .gm-opt:not(:empty)::before { content: "("; } .gm-opt:not(:empty)::after { content: ")"; }
 .gm-cfg-off { display: none !important; }   /* hidden by the admin Form editor */
@@ -523,7 +525,7 @@ function gmAmountList() {
 }
 // Choosing One-time or Monthly shows that kind's preset amounts (when the editor gave monthly its own); the amount already picked stays picked if it is in the new list
 function gmFreqAmounts() {
-  if (!GM_AMOUNTS_M || (ME && (ME.ask_a || ME.ask_b))) return;
+  if (ME && (ME.ask_a || ME.ask_b)) return;
   const keep = gm.amount, wasOther = !!document.querySelector('.gm-amt.on[data-amt="other"]');
   gmBuildAmounts();
   const btn = [...document.querySelectorAll('.gm-amt')].find(b => +b.dataset.amt === keep);
@@ -531,11 +533,13 @@ function gmFreqAmounts() {
   else if (btn) { document.querySelectorAll('.gm-amt').forEach(b => b.classList.toggle('on', b === btn)); gm.amount = keep; }
   gmUpdate();
 }
+const GM_SOC_MONTHLY = Math.ceil(1709 / 12 * 100) / 100;   // $142.42 a month = $1,709.04 a year: the lowest monthly gift that reaches the 1709 Society
 function gmBuildAmounts() {
-  const ly = ME && ME.ly, list = gmAmountList();
+  const ly = ME && ME.ly, list = gmAmountList().slice();
+  if (RECURRING && gm.freq === 'monthly' && !(ME && (ME.ask_a || ME.ask_b)) && !gmLead() && !list.some(v => v * 12 >= 1709 && v <= GM_SOC_MONTHLY)) { list.push(GM_SOC_MONTHLY); list.sort((x, y) => x - y); }   // the 1709 Society callout rides on its own preset button
   const asks = (ME && (ME.ask_a || ME.ask_b)) ? gmAsks() : [];
   gm.amount = asks.length ? asks[Math.floor((asks.length - 1) / 2)] : ASK.on && ly ? ly : 0;   // the middle ask is pre-selected for a donor with personal asks; nobody else starts with an amount chosen
-  $gm('gm-amts').innerHTML = list.map(a => `<button type="button" class="gm-amt${a === gm.amount ? ' on' : ''}" data-amt="${a}">${fmt$(a)}</button>`).join('') +
+  $gm('gm-amts').innerHTML = list.map(a => `<button type="button" class="gm-amt${a === gm.amount ? ' on' : ''}" data-amt="${a}">${RECURRING && gm.freq === 'monthly' && a === GM_SOC_MONTHLY ? '<span class="gm-amt-note">= $1,709 a year</span>' : ''}${fmt$(a)}</button>`).join('') +
     (CFG.other === false ? '' : '<button type="button" class="gm-amt" data-amt="other">Other</button>');
   $gm('gm-custom').hidden = true;
   const h = $gm('gm-lyhint');
@@ -610,14 +614,15 @@ function gmWho() {
 // Gift summary line under the amounts, and the pay button
 function gmUpdate() {
   gmAudience();
-  const a = gm.amount, L = gmLevels(a);
+  const a = gm.amount, mo = RECURRING && gm.freq === 'monthly' && a > 0, yr = mo ? Math.round(a * 12 * 100) / 100 : a, L = gmLevels(yr);   // a monthly gift is placed on the levels by its yearly total
   const earned = L.sections.filter(sec => L.hit[sec.key] !== undefined)
     .map(sec => `${sec.key === 'society' ? '1709 Society' : sec.key === 'bluegold' ? 'Blue & Gold Club' : 'Friends of Trinity'}, ${sec.tiers[L.hit[sec.key]][0]} level`);
-  $gm('gm-levelline').textContent = earned.length ? 'Your gift: ' + earned.join(' · ') : '';
+  $gm('gm-levelline').textContent = earned.length ? (mo ? 'Your yearly giving: ' : 'Your gift: ') + earned.join(' · ') : '';
   $gm('gm-levelline').classList.toggle('in', L.hit.society !== undefined || L.hit.bluegold !== undefined);
   $gm('gm-levels-intro').textContent = gmLead() ? 'Your gift of $1,709 or more includes membership in the 1709 Society.' : L.young
     ? `As a member of the Class of ${L.cy}, your gift of ${L.cy >= 2017 ? '$100' : '$250'} or more includes membership in the 1709 Society\u2019s Blue & Gold Club.`
     : 'Every gift counts. Your gift of $1,709 or more includes membership in the 1709 Society.';
+  if (mo && !gmLead() && !L.young) $gm('gm-levels-intro').textContent = 'Every gift counts. Monthly gifts are placed by their yearly total, and $1,709 or more a year includes membership in the 1709 Society.';
   // With a last-year gift, show only the levels near it (and the level this gift reaches); leadership donors see the full 1709 Society list
   const near = (tiers, cur) => {
     const ly = ME && ME.ly;

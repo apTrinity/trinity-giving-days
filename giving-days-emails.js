@@ -140,7 +140,9 @@ function renderConfirmation(g, p) {
   p = p || {};
   const amount = money(g.amount), first = esc(g.first_name || 'friend');
   const after = !!g.after_campaign;   // after Giving Days: Trinity Fund wording
-  const society = Number(g.amount) >= 1709
+  // A monthly gift that was really set up counts at its yearly total (the gift form does the same)
+  const rc = g.recurring, monthlySet = !!(rc && rc.start_date && !['no_token', 'error'].includes(rc.status));
+  const society = Number(g.amount) * (monthlySet ? 12 : 1) >= 1709
     ? `<p style="margin:0 0 16px;color:#444;">Gifts of $1,709 or more are recognized in the <strong style="color:#02193B;">1709 Society</strong>, and we are delighted to have you among its members.</p>` : '';
   const test = g.is_test
     ? `<div style="background-color:#FCB104;color:#02193B;font-family:Arial,sans-serif;font-size:13px;font-weight:bold;text-align:center;padding:10px 16px;">TEST GIFT. This is a test of the gift confirmation email. Nothing was charged.</div>` : '';
