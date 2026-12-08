@@ -370,6 +370,9 @@
             <div class="fe-row" style="grid-template-columns:130px 1fr;margin-bottom:0"><span>Monthly gifts</span><input type="text" id="fe-amounts-m" autocomplete="off" aria-label="Preset amounts for monthly gifts"></div>
             <p class="hint" style="margin:4px 0 0 140px" id="fe-m-hint">Leave the monthly box blank to offer the same amounts as one-time gifts. Monthly shows on the form only while it is switched on.</p>
             <div class="fe-note" id="fe-amounts-note" hidden></div>
+            <p class="hint" style="margin:14px 0 6px"><b>Chosen ahead of time</b> for a visitor we don't recognize. Leave blank to start with nothing chosen. Donors with their own suggested amounts keep those.</p>
+            <div class="fe-row" style="grid-template-columns:130px 1fr"><span>One-time gifts</span><input type="text" id="fe-pre-once" autocomplete="off" inputmode="decimal" placeholder="none (for example 1709)" aria-label="Amount chosen ahead of time for one-time gifts"></div>
+            <div class="fe-row" style="grid-template-columns:130px 1fr;margin-bottom:0"><span>Monthly gifts</span><input type="text" id="fe-pre-monthly" autocomplete="off" inputmode="decimal" placeholder="none (142.42 is the 1709 Society button)" aria-label="Amount chosen ahead of time for monthly gifts"></div>
             <label class="check" style="margin-top:10px"><input type="checkbox" id="fe-other"> Show the amount box under the buttons, so donors can type their own amount</label>
           </div>
 
@@ -852,6 +855,8 @@ function feRead() {
   const a = feAmountsOf($('fe-amounts').value); if (a.list.length) c.amounts = a.list;
   const am = feAmountsOf($('fe-amounts-m').value); if (am.list.length) c.amounts_monthly = am.list;
   if (!$('fe-other').checked) c.other = false;
+  const pn = v => { const n = Number(String(v || '').replace(/[$,\s]/g, '')); return String(v || '').trim() && Number.isFinite(n) && n >= 5 && n <= 1000000 ? Math.round(n * 100) / 100 : null; };
+  const pre = {}, po = pn($('fe-pre-once').value), pm = pn($('fe-pre-monthly').value); if (po) pre.once = po; if (pm) pre.monthly = pm; if (Object.keys(pre).length) c.preselect = pre;
   const text = {}; FE_TEXT.forEach(([k]) => { const v = $('fe-t-' + k).value.replace(/\s+/g, ' ').trim(); if (v) text[k] = v; }); if (Object.keys(text).length) c.text = text;
   const show = {}; FE_SHOW.forEach(k => { if (!$('fe-s-' + k).checked) show[k] = false; }); if (Object.keys(show).length) c.show = show;
   const lv = $('fe-levels').value; if (lv === 'hidden') { show.levels = false; c.show = show; } else if (lv === 'closed') c.levels_start = 'closed';
@@ -867,6 +872,7 @@ function feWrite(c) {
   $('fe-amounts').value = (c.amounts || []).join(', ');
   $('fe-amounts-m').value = (c.amounts_monthly || []).join(', ');
   $('fe-other').checked = c.other !== false;
+  $('fe-pre-once').value = (c.preselect || {}).once || ''; $('fe-pre-monthly').value = (c.preselect || {}).monthly || '';
   FE_TEXT.forEach(([k]) => { $('fe-t-' + k).value = (c.text || {})[k] || ''; });
   FE_SHOW.forEach(k => { $('fe-s-' + k).checked = (c.show || {})[k] !== false; });
   $('fe-addr-req').checked = !!c.address_required;
@@ -899,7 +905,7 @@ window.addEventListener('message', e => {
   $('fe-tl-honor').placeholder = FE.defaults.tribute_honor || ''; $('fe-tl-memory').placeholder = FE.defaults.tribute_memory || '';
   fePush();
 });
-const feSummary = c => { const bits = []; if (c.amounts) bits.push('amounts'); if (c.amounts_monthly) bits.push('monthly amounts'); if (c.other === false) bits.push('no amount box'); if (c.text) bits.push(Object.keys(c.text).length + ' wording'); if (c.show) bits.push(Object.keys(c.show).length + ' hidden'); if (c.address_required) bits.push('address required'); if (c.tribute_types) bits.push('tribute choices'); return bits.length ? bits.join(', ') : 'Built-in form (no settings)'; };
+const feSummary = c => { const bits = []; if (c.amounts) bits.push('amounts'); if (c.amounts_monthly) bits.push('monthly amounts'); if (c.other === false) bits.push('no amount box'); if (c.preselect) bits.push('chosen amount'); if (c.text) bits.push(Object.keys(c.text).length + ' wording'); if (c.show) bits.push(Object.keys(c.show).length + ' hidden'); if (c.address_required) bits.push('address required'); if (c.tribute_types) bits.push('tribute choices'); return bits.length ? bits.join(', ') : 'Built-in form (no settings)'; };
 function feRenderHistory() {
   const el = $('fe-history');
   if (!FE.history.length) { el.innerHTML = '<div class="empty" style="padding:10px;text-align:left">No earlier versions yet.</div>'; return; }

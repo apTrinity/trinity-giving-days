@@ -29,6 +29,11 @@ function sanitize(input) {
   if (once.length) out.amounts = once;
   if (monthly.length) out.amounts_monthly = monthly;   // blank = a monthly gift offers the same amounts as a one-time gift
   if (src.other === false) out.other = false;
+  const pre = {}, preNum = v => { const n = Number(v); return v !== null && v !== '' && Number.isFinite(n) && n >= MIN_AMOUNT && n <= MAX_AMOUNT ? Math.round(n * 100) / 100 : null; };
+  const preOnce = src.preselect && preNum(src.preselect.once), preMonthly = src.preselect && preNum(src.preselect.monthly);
+  if (preOnce) pre.once = preOnce;
+  if (preMonthly) pre.monthly = preMonthly;   // the amount chosen when a visitor with no suggested amounts arrives; blank = nothing chosen
+  if (Object.keys(pre).length) out.preselect = pre;
   const text = {};
   for (const [k, max] of Object.entries(TEXT_LIMITS)) { const v = clean(src.text && src.text[k], max); if (v) text[k] = v; }
   if (Object.keys(text).length) out.text = text;

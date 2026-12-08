@@ -468,6 +468,7 @@ let ASK = { on: true, steps: 2 };   // show only levels near last year's gift
 
 const GM_MIN_GIFT = 5;   // smallest online gift (the server enforces it too: GD_MIN_GIFT in giving-days-gifts.js)
 let GM_AMOUNTS = [100, 250, 500, 1709, 2500, 5000, 10000];   // the Form editor can replace these (gmApplyForm)
+let GM_PRE = {};   // amounts the Form editor chooses ahead of time for a visitor with no suggested amounts of their own: { once, monthly }
 let GM_AMOUNTS_M = null;   // separate preset amounts for a monthly gift, if the Form editor sets them (null = the same as above)
 const gmBase = () => RECURRING && gm.freq === 'monthly' && GM_AMOUNTS_M ? GM_AMOUNTS_M : GM_AMOUNTS;
 // Giving levels, highest first. [name, minimum, label]
@@ -541,6 +542,7 @@ function gmAmountList() {
 // Choosing One-time or Monthly shows that kind's preset amounts (when the editor gave monthly its own); the amount already picked stays picked if it is in the new list
 function gmFreqAmounts() {
   if (ME && (ME.ask_a || ME.ask_b)) { gmBuildAmounts(); gmUpdate(); return; }   // personal asks: show this kind's version of them, middle one chosen
+  if (!gm.touched) { gmBuildAmounts(); gmUpdate(); return; }   // nothing chosen by the donor yet: show the new kind's own starting amount
   const keep = gm.amount, typed = $gm('gm-custom-amt').value;   // an amount already chosen or typed stays, whether or not the new list has a button for it
   gmBuildAmounts();
   if (keep) { gm.amount = keep; $gm('gm-custom-amt').value = typed || fmtBox(keep); gmMarkAmt(); }
@@ -551,7 +553,7 @@ function gmBuildAmounts() {
   const ly = ME && ME.ly, list = gmAmountList().slice();
   if (RECURRING && gm.freq === 'monthly' && !(ME && (ME.ask_a || ME.ask_b)) && !gmLead() && !list.some(v => v * 12 >= 1709 && v <= GM_SOC_MONTHLY)) { list.push(GM_SOC_MONTHLY); list.sort((x, y) => x - y); }   // the 1709 Society button; only it and a donor's personal-ask buttons show their yearly total
   const asks = (ME && (ME.ask_a || ME.ask_b)) ? list : [];
-  gm.amount = asks.length ? asks[Math.floor((asks.length - 1) / 2)] : ASK.on && ly ? ly : 0;   // the middle ask is pre-selected for a donor with personal asks; nobody else starts with an amount chosen
+  gm.amount = asks.length ? asks[Math.floor((asks.length - 1) / 2)] : ASK.on && ly ? ly : ((RECURRING && gm.freq === 'monthly' ? GM_PRE.monthly : GM_PRE.once) || 0);   // the middle ask is pre-selected for a donor with personal asks; nobody else starts with an amount chosen
   $gm('gm-amts').style.setProperty('--cols', list.length <= 4 ? Math.max(list.length, 1) : list.length <= 6 ? 3 : 4);
   $gm('gm-amts').innerHTML = list.map(a => `<button type="button" class="gm-amt${a === gm.amount ? ' on' : ''}" data-amt="${a}">${RECURRING && gm.freq === 'monthly' && (a === GM_SOC_MONTHLY || asks.length) ? `<span class="gm-amt-note">= ${a === GM_SOC_MONTHLY ? '$1,709' : fmt$(Math.round(a * 12 * 100) / 100)} a year</span>` : ''}${fmt$(a)}</button>`).join('');
   $gm('gm-custom').hidden = $gm('gm-custom-label').hidden = CFG.other === false;   // the amount box under the buttons: the Form editor can switch it off
@@ -669,7 +671,7 @@ gm.levelsStart = 'open'; gmLevelsOpen(true);   // the levels start expanded
 
 $gm('gm-amts').addEventListener('click', e => {
   const b = e.target.closest('.gm-amt'); if (!b) return;
-  gm.amount = +b.dataset.amt;
+  gm.touched = true; gm.amount = +b.dataset.amt;
   $gm('gm-custom-amt').value = fmtBox(gm.amount);   // clicking a button fills the amount box; the donor can still change it
   fieldErr('gm-custom-amt', 'gm-amt-err', '');
   gmMarkAmt();
@@ -704,6 +706,7 @@ $gm('gm-custom-amt').addEventListener('input', e => {
     while (at < text.length && seen < before) { if (/[\d.]/.test(text[at])) seen++; at++; }
     box.setSelectionRange(at, at);
   }
+  gm.touched = true;
   const msg = amountMsg(e.target);
   fieldErr('gm-custom-amt', 'gm-amt-err', msg);
   gm.amount = msg ? 0 : Math.max(0, cents(boxNum()) || 0);   // a bad value never counts as a gift
@@ -1047,8 +1050,9 @@ function gmApplyForm(cfg) {
   // Amounts and the Other button
   const amts = Array.isArray(CFG.amounts) && CFG.amounts.length ? CFG.amounts : DEF.amounts;
   const amtsM = Array.isArray(CFG.amounts_monthly) && CFG.amounts_monthly.length ? CFG.amounts_monthly : null;
-  const redo = JSON.stringify(amts) !== JSON.stringify(GM_AMOUNTS) || JSON.stringify(amtsM) !== JSON.stringify(GM_AMOUNTS_M) || (CFG.other === false) !== $gm('gm-custom').hidden;
-  GM_AMOUNTS = amts; GM_AMOUNTS_M = amtsM;
+  const pre = CFG.preselect && typeof CFG.preselect === 'object' ? CFG.preselect : {};
+  const redo = JSON.stringify(pre) !== JSON.stringify(GM_PRE) || JSON.stringify(amts) !== JSON.stringify(GM_AMOUNTS) || JSON.stringify(amtsM) !== JSON.stringify(GM_AMOUNTS_M) || (CFG.other === false) !== $gm('gm-custom').hidden;
+  GM_AMOUNTS = amts; GM_AMOUNTS_M = amtsM; GM_PRE = pre;
   if (redo) { gmBuildAmounts(); gmUpdate(); }
 }
 const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
