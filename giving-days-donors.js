@@ -193,7 +193,7 @@ module.exports = function mountGivingDaysDonors(app, { supabase, loadCampaign, a
     try {
       // 2026-11-18: the lookup also works while the pre-launch teaser is up, so early givers get their own amounts and message.
       const { data: rows, error } = await supabase.from('gd_donors')
-        .select('first_name, class_year, grades, ask_a, ask_b, appeal_code, import_tags, tags_added, tags_removed')
+        .select('first_name, class_year, grades, ly_gift, ask_a, ask_b, appeal_code, import_tags, tags_added, tags_removed')
         .ilike('email', email.replace(/[\\%_]/g, '\\$&')).limit(5);
       if (error) throw error;
       if (!rows || !rows.length) return none();
@@ -203,7 +203,7 @@ module.exports = function mountGivingDaysDonors(app, { supabase, loadCampaign, a
       let campaign = null, auds = [];
       try { campaign = await loadCampaign(); } catch (e) { /* the page still works without it */ }
       if (audiences) { try { auds = await audiences.loadPublished(); } catch (e) { /* same */ } }
-      const me = { tags: effectiveTags(d), grades: d.grades || [], class_year: d.class_year, ask_a: d.ask_a != null ? Number(d.ask_a) : null, ask_b: d.ask_b != null ? Number(d.ask_b) : null, leadership: isLeadership(d.appeal_code) };
+      const me = { tags: effectiveTags(d), grades: d.grades || [], class_year: d.class_year, ly: d.ly_gift != null ? Number(d.ly_gift) : null, ask_a: d.ask_a != null ? Number(d.ask_a) : null, ask_b: d.ask_b != null ? Number(d.ask_b) : null, leadership: isLeadership(d.appeal_code) };   // ly: last year's gift becomes the first button (never labeled as last year's), the same as on a personal link
       me.audience = audiences ? audiences.audienceFor(auds, me, qualifies) : null;
       me.qualifies = ((campaign && campaign.challenges) || []).filter(c => qualifies(c, me)).map(c => c.id);
       res.json({ found: true, me });
