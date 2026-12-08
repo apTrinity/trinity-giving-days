@@ -2,7 +2,7 @@
 // Tables: gd_gifts, gd_donors (see sql/gd-05, gd-06). Server-side access only.
 //
 // A gift counts when it is not excluded, falls inside the counting window (gifts_count_from, or the
-// campaign start, up to the campaign end), and is a real gift or test gifts are switched on.
+// campaign start, up to gifts_count_until, or the campaign end), and is a real gift or test gifts are switched on.
 // While test gifts are switched on they count whenever they were made (so progress can be tried out
 // before the campaign opens). One person (by email) is one donor, however many gifts they make.
 
@@ -54,7 +54,7 @@ function countStatus(g, s) {
   if (g.is_test) return s.test_gifts_count ? 'counts' : 'test';
   const t = new Date(g.created_at).getTime();
   if (t < new Date(s.gifts_count_from || s.starts_at).getTime()) return 'early';
-  if (t >= new Date(s.ends_at).getTime()) return 'late';
+  if (t >= new Date(s.gifts_count_until || s.ends_at).getTime()) return 'late';
   return 'counts';
 }
 
@@ -151,7 +151,8 @@ function compute(gifts, settings, challenges) {
   const values = {};
   for (const c of challenges) {
     const lo = c.starts_at ? new Date(c.starts_at).getTime() : -Infinity;
-    const hi = c.ends_at ? new Date(c.ends_at).getTime() : Infinity;
+    // A challenge with no end of its own stops at the campaign end, so gifts counted after the close (gifts_count_until) don't move it.
+    const end = c.ends_at || settings.ends_at, hi = end ? new Date(end).getTime() : Infinity;
     // Test gifts ignore a challenge's window as well, for the same reason they ignore the campaign's.
     const inWindow = g => g.is_test || (new Date(g.created_at).getTime() >= lo && new Date(g.created_at).getTime() < hi);
     let donors = 0, dollars = 0;

@@ -216,7 +216,7 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
     try {
       const [gifts, s] = await Promise.all([
         loadGifts(supabase),
-        supabase.from('gd_settings').select('starts_at, ends_at, gifts_count_from, test_gifts_count').eq('id', 1).single(),
+        supabase.from('gd_settings').select('*').eq('id', 1).single(),   // * so gifts_count_until (sql/gd-29) is picked up once it exists
       ]);
       if (s.error) throw s.error;
       const out = gifts.reverse().map(g => {
@@ -304,7 +304,7 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
     try {
       const [gifts, s, v] = await Promise.all([
         loadGifts(supabase),
-        supabase.from('gd_settings').select('starts_at, ends_at, gifts_count_from, test_gifts_count').eq('id', 1).single(),
+        supabase.from('gd_settings').select('*').eq('id', 1).single(),   // * so gifts_count_until (sql/gd-29) is picked up once it exists
         supabase.from('gd_visits').select('source'),
       ]);
       if (s.error) throw s.error;

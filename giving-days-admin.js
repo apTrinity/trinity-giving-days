@@ -177,6 +177,15 @@ function cleanSettings(body) {
       out.gifts_count_from = d;
     }
   }
+  if (Object.prototype.hasOwnProperty.call(b, 'gifts_count_until')) {  // blank = the campaign end (sql/gd-29)
+    if (isBlank(b.gifts_count_until)) out.gifts_count_until = null;
+    else {
+      const d = toDate(b.gifts_count_until);
+      if (!d) return { error: 'gifts_count_until is not a valid date.' };
+      out.gifts_count_until = d;
+    }
+  }
+  if (out.gifts_count_from && out.gifts_count_until && out.gifts_count_from >= out.gifts_count_until) return { error: '"Count gifts until" must be after "Count gifts from".' };
   if (Object.prototype.hasOwnProperty.call(b, 'ended_page')) {   // the "Giving Days has ended" page (giving-days-ended.js, sql/gd-25)
     const { value, error } = require('./giving-days-ended').clean(b.ended_page);
     if (error) return { error };
@@ -202,7 +211,9 @@ module.exports = function mountGivingDaysAdmin(app, { supabase, requireAdmin }) 
   // What the Giving Days page needs (published challenges only); shared by the API and the page itself.
   // Challenge progress is counted from gifts (see giving-days-progress.js), plus the admin's manual adjustment.
   async function loadCampaign() {
-    const settingsQ = supabase.from('gd_settings').select('goal_donors, starts_at, ends_at, timezone, video_url, ask_personalize, ask_steps, test_gifts_count, gifts_count_from').eq('id', 1).single();
+    const SET = 'goal_donors, starts_at, ends_at, timezone, video_url, ask_personalize, ask_steps, test_gifts_count, gifts_count_from';
+    const settingsQ = supabase.from('gd_settings').select(SET + ', gifts_count_until').eq('id', 1).single()
+      .then(r => r.error && r.error.code === '42703' ? supabase.from('gd_settings').select(SET).eq('id', 1).single() : r);   // sql/gd-29 not run yet
     const BASE = 'id, name, kind, unit, who_counts, tags, grades, class_year_min, class_year_max, target, prize, starts_at, ends_at, when_text, sponsor, description, current_value, sort_order';
     const chal = cols => supabase.from('gd_challenges').select(cols).eq('published', true).order('sort_order').order('created_at');
     const T = ', counts_gifts, secret, teaser_lock, teaser_front, teaser_pill, teaser_title, teaser_back';
@@ -213,7 +224,7 @@ module.exports = function mountGivingDaysAdmin(app, { supabase, requireAdmin }) 
     if (s.error) throw s.error;
     if (c.error) throw c.error;
     const { progress, values, wall } = await computeProgress(supabase, s.data, c.data);
-    const { test_gifts_count, gifts_count_from, ...settings } = s.data;  // switches stay private to the admin
+    const { test_gifts_count, gifts_count_from, gifts_count_until, ...settings } = s.data;  // switches stay private to the admin
     const now = Date.now();
     // A secret challenge that has not started yet is sent as a bare mystery card: nothing about it leaves the server.
     const mystery = x => x.secret && x.starts_at && new Date(x.starts_at).getTime() > now;
@@ -266,6 +277,7 @@ module.exports = function mountGivingDaysAdmin(app, { supabase, requireAdmin }) 
       const { data, error } = await supabase.from('gd_settings')
         .update({ ...row, updated_at: new Date().toISOString() }).eq('id', 1).select().single();
       if (error && (error.code === '42703' || error.code === 'PGRST204') && row.ended_page) return res.status(400).json({ error: 'The After Giving Days page needs a database update first (sql/gd-25-ended-page.sql). Nothing was saved.' });
+      if (error && (error.code === '42703' || error.code === 'PGRST204') && 'gifts_count_until' in row) return res.status(400).json({ error: '"Count gifts until" needs a database update first (sql/gd-29-gifts-count-until.sql). Nothing was saved.' });
       if (error) throw error;
       require('./giving-days-ended')(supabase).forget();   // the public page picks up the change right away
       res.json({ settings: data });

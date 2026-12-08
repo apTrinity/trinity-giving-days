@@ -437,6 +437,10 @@
           <label for="s-from">Count gifts from (Eastern time)</label><input type="datetime-local" id="s-from">
           <p class="hint" style="margin-top:5px">Leave blank to start counting when the campaign starts. Set an earlier time for an early-bird period; gifts before that time are still recorded, just not counted.</p>
         </div>
+        <div class="field" id="s-until-field">
+          <label for="s-until">Count gifts until (Eastern time)</label><input type="datetime-local" id="s-until">
+          <p class="hint" style="margin-top:5px">Leave blank to stop counting when the campaign ends. Set a later time to keep counting gifts that come in after Giving Days closes (totals, leaderboards, donor wall). The After Giving Days page, the emails and the day counter still follow the end time above.</p>
+        </div>
         <div class="field">
           <label class="check"><input type="checkbox" id="s-testcount"> Test gifts count toward progress</label>
           <p class="hint" style="margin-top:5px">While this is on, test gifts move the bars and the donor count (whenever they were made), so you can see everything working. Turn it off before launch.</p>
@@ -834,12 +838,13 @@ $('f-save').onclick = async () => {
 };
 
 // ── Settings ──
+let untilReady = false;
 async function loadSettings() {
   try {
     const { settings: s, endedDefaults } = await api('GET', '/api/admin/gd/settings');
     fillEnded(s, endedDefaults);
     $('s-goal').value = s.goal_donors; $('s-start').value = isoToET(s.starts_at); $('s-end').value = isoToET(s.ends_at); $('s-video').value = s.video_url || '';
-    $('s-from').value = isoToET(s.gifts_count_from); $('s-testcount').checked = !!s.test_gifts_count; testCountsOn = !!s.test_gifts_count; countBanner();
+    $('s-from').value = isoToET(s.gifts_count_from); untilReady = 'gifts_count_until' in s; $('s-until-field').hidden = !untilReady; $('s-until').value = isoToET(s.gifts_count_until); $('s-testcount').checked = !!s.test_gifts_count; testCountsOn = !!s.test_gifts_count; countBanner();
     $('s-ask-on').checked = s.ask_personalize !== false; $('s-ask-steps').value = s.ask_steps || 2; queuePreview();
   } catch (e) { toast('Could not load settings: ' + e.message, true); }
 }
@@ -849,6 +854,7 @@ $('s-save').onclick = async () => {
     await api('PUT', '/api/admin/gd/settings', {
       goal_donors: $('s-goal').value, starts_at: etToISO($('s-start').value), ends_at: etToISO($('s-end').value), video_url: $('s-video').value,
       gifts_count_from: etToISO($('s-from').value), test_gifts_count: $('s-testcount').checked,
+      ...(untilReady ? { gifts_count_until: etToISO($('s-until').value) } : {}),   // only once sql/gd-29 has added the column
       ask_personalize: $('s-ask-on').checked, ask_steps: $('s-ask-steps').value,
     });
     testCountsOn = $('s-testcount').checked; countBanner();
