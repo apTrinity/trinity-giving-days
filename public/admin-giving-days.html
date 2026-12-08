@@ -256,6 +256,7 @@
       <button class="tab" data-tab="audiences">Audiences</button>
       <button class="tab" data-tab="constituents">Constituents</button>
       <button class="tab" data-tab="gifts">Gifts</button>
+      <button class="tab" data-tab="monthly">Monthly</button>
       <button class="tab" data-tab="re">Integration settings</button>
       <button class="tab" data-tab="settings">Campaign settings</button>
     </div>
@@ -328,6 +329,15 @@
         <div class="table-meta"><span id="d-count">Loading…</span><div class="pager"><button class="btn small ghost" id="d-prev">‹ Prev</button><span id="d-page"></span><button class="btn small ghost" id="d-next">Next ›</button></div></div>
         <div id="d-list"></div>
       </div>
+    </section>
+
+    <section class="panel" id="panel-monthly">
+      <div class="head-row">
+        <div><h2>Monthly gifts</h2><p class="hint" id="mo-hint">Monthly gifts chosen on the Trinity Fund page. The first payment is an ordinary gift (Gifts tab, imported to RE with the others). Here you create the recurring gift in Raiser's Edge for the rest; RE and Blackbaud then charge the card each month.</p></div>
+        <div><button class="btn small ghost" id="mo-refresh">↻ Refresh</button></div>
+      </div>
+      <div id="mo-status" style="margin-bottom:14px"></div>
+      <div id="mo-list"></div>
     </section>
 
     <section class="panel" id="panel-re">
@@ -741,6 +751,7 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === b));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + b.dataset.tab));
   if (b.dataset.tab === 'gifts') loadGifts();
+  if (b.dataset.tab === 'monthly') loadMonthly();
   if (b.dataset.tab === 'constituents') loadDonors();
   if (b.dataset.tab === 're') { pollQt(); pollSync(); pollMc(); pollOff(); }
   if (b.dataset.tab === 'challenges') loadChallenges();
@@ -752,6 +763,67 @@ $('g-refresh').onclick = async () => {
   const b = $('g-refresh'); b.disabled = true; b.textContent = '↻ Refreshing…';
   try { await loadGifts(); } finally { b.disabled = false; b.textContent = '↻ Refresh'; }
 };
+
+// ── Monthly gifts (recurring) ──
+const MO_STATUS = { needs_review: ['Needs RE ID', 'warn'], ready: ['Ready to create', 'ok'], creating: ['Creating…', 'run'], created: ['Created in RE', 'ok'], check_in_re: ['Check RE first', 'bad'],
+  failed: ['Could not create', 'bad'], cancelled: ['Cancelled', 'idle'], no_token: ['No saved card', 'bad'], test: ['Test gift', 'idle'] };
+const moMoney = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+let moItems = [];
+async function loadMonthly() {
+  try {
+    const j = await api('GET', '/api/admin/gd/recurring');
+    moItems = j.items || [];
+    $('mo-status').innerHTML = (j.needs_sql ? '<div class="empty" style="padding:14px;text-align:left">Run <b>sql/gd-28-recurring.sql</b> in Supabase first. It adds the table monthly gifts are stored in.</div>' : '') +
+      `<div class="empty" style="padding:12px 16px;text-align:left"><span class="pill ${j.enabled ? 'ok' : 'idle'}">${j.enabled ? 'On' : 'Off'}</span> The Monthly choice on the public Trinity Fund form is <b>${j.enabled ? 'on' : 'off'}</b> (the <code>GD_RECURRING</code> setting on Render). ${j.auto ? 'Gifts from donors we can match to RE are created in RE automatically (<code>GD_RECURRING_AUTO</code>).' : 'Nothing is created in RE until you click the button on a row.'}</div>`;
+    renderMonthly();
+  } catch (e) { $('mo-list').innerHTML = `<div class="empty">Could not load monthly gifts: ${esc(e.message)}</div>`; }
+}
+function renderMonthly() {
+  const el = $('mo-list');
+  if (!moItems.length) { el.innerHTML = '<div class="empty">No monthly gifts yet.</div>'; return; }
+  el.innerHTML = '<div class="table-wrap"><table class="tbl"><thead><tr><th>Made</th><th>Donor</th><th>Amount</th><th>Next payment</th><th>Status</th><th>Raiser\'s Edge</th></tr></thead><tbody>' + moItems.map((r, i) => {
+    const [word, cls] = MO_STATUS[r.status] || [r.status, 'idle'];
+    const name = esc([r.first_name, r.last_name].filter(Boolean).join(' ') || '(no name)');
+    let act = '';
+    if (r.status === 'ready' || r.status === 'needs_review' || r.status === 'failed') {
+      act = `<input type="text" inputmode="numeric" class="mo-re" data-i="${i}" value="${esc(r.constituent_id || '')}" placeholder="RE ID, e.g. 12345" aria-label="Raiser's Edge ID" style="width:130px;padding:5px 8px;border:1px solid #cfcac0;border-radius:6px"> <button class="btn small mo-create" data-i="${i}">Create in RE</button> <button class="btn small danger mo-cancel" data-i="${i}">Cancel</button>`;
+    } else if (r.status === 'check_in_re') {
+      act = `Look in RE for lookup ID <b>TFREC-${esc(String(r.id).slice(0, 8).toUpperCase())}</b>. <button class="btn small mo-found" data-i="${i}">It is in RE</button> <button class="btn small ghost mo-retry" data-i="${i}">It is not: try again</button>`;
+    } else if (r.status === 'created') act = r.re_gift_id ? 'RE gift ' + esc(r.re_gift_id) : 'Created (find it by lookup ID TFREC-' + esc(String(r.id).slice(0, 8).toUpperCase()) + ')';
+    else if (r.status === 'no_token') act = '<button class="btn small danger mo-cancel" data-i="' + i + '">Mark handled</button>';
+    return `<tr class="row${i % 2 ? ' alt' : ''}"><td>${esc(new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}</td>
+      <td><b>${name}</b><div class="hint">${esc(r.email || '')}${r.constituent_id ? ' · RE ' + esc(r.constituent_id) : ''}</div></td>
+      <td>${moMoney(r.amount)} monthly</td><td>${esc(r.start_date)}</td>
+      <td><span class="pill ${cls}">${word}</span>${r.note ? `<div class="hint" style="max-width:280px">${esc(r.note)}</div>` : ''}</td><td>${act}</td></tr>`;
+  }).join('') + '</tbody></table></div>';
+}
+$('mo-refresh').onclick = () => loadMonthly();
+$('mo-list').addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b || b.dataset.i === undefined) return;
+  const r = moItems[+b.dataset.i]; if (!r) return;
+  const who = [r.first_name, r.last_name].filter(Boolean).join(' ') || r.email || 'this donor';
+  try {
+    if (b.classList.contains('mo-create')) {
+      const typed = (document.querySelector('.mo-re[data-i="' + b.dataset.i + '"]') || {}).value || '';
+      const re = typed.trim() || r.constituent_id || '';
+      if (!/^\d{1,12}$/.test(re)) return toast('Enter the donor\'s Raiser\'s Edge ID first (a number).', true);
+      if (!confirm(`Create a recurring gift in Raiser's Edge?\n\n${who}\n${moMoney(r.amount)} every month, starting ${r.start_date}\nRE record ${re}\n\nBlackbaud will then charge the donor's saved card each month. Check the RE ID is the right person first.`)) return;
+      b.disabled = true; b.textContent = 'Creating…';
+      await api('POST', '/api/admin/gd/recurring/' + r.id + '/create', { constituent_id: re });
+      toast('Created in Raiser\'s Edge.');
+    } else if (b.classList.contains('mo-cancel')) {
+      if (!confirm(`Mark this monthly gift for ${who} as cancelled / handled? Nothing is created in RE, and no card is charged by us. (If the donor was already told it is set up, tell them.)`)) return;
+      await api('PUT', '/api/admin/gd/recurring/' + r.id, { action: 'cancel' }); toast('Marked cancelled.');
+    } else if (b.classList.contains('mo-found')) {
+      const id = prompt('Optional: type the RE gift ID you found (or leave blank).') ; if (id === null) return;
+      await api('PUT', '/api/admin/gd/recurring/' + r.id, { action: 'created', re_gift_id: id.trim() }); toast('Marked as created in RE.');
+    } else if (b.classList.contains('mo-retry')) {
+      if (!confirm('You checked Raiser\'s Edge and the recurring gift is NOT there? Then it can be created again.')) return;
+      await api('PUT', '/api/admin/gd/recurring/' + r.id, { action: 'retry' }); toast('Ready to create again.');
+    }
+  } catch (err) { toast(err.message, true); }
+  loadMonthly();
+});
 
 // ── Challenges list ──
 async function loadChallenges() {

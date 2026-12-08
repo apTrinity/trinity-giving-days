@@ -228,6 +228,14 @@ html, body { background: #fff; }
 .gm-textarea { resize: vertical; min-height: 76px; font-family: inherit; }
 .gm-monthly { margin-top: 10px; font-size: 12.5px; color: var(--ink-muted); }
 .gm-monthly .gm-link { letter-spacing: 0; }
+.gm-freq { display: grid; grid-template-columns: 1fr 1fr; margin-bottom: 10px; }
+.gm-freq[hidden] { display: none; }
+.gm-freqbtn { padding: 11px 8px; border: 1.5px solid var(--border); background: #fff; font-family: inherit; font-size: 14px; font-weight: 700; color: var(--ink); cursor: pointer; }
+.gm-freqbtn + .gm-freqbtn { border-left: 0; }
+.gm-freqbtn:hover { border-color: var(--navy); }
+.gm-freqbtn.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.gm-recur-note { margin-top: 10px; padding: 10px 12px; background: var(--paper-2); border-left: 3px solid var(--trinity-yellow); font-size: 12.5px; line-height: 1.55; color: var(--ink-mid); }
+.gm-recur-note[hidden] { display: none; }
 .gm-other { font-size: 12px; color: var(--ink-muted); line-height: 1.55; margin-top: -6px; }
 .gm-select { appearance: auto; }
 .gm-subfield select, .gm-subfield .gm-input { background: #fff; }
@@ -283,12 +291,14 @@ html, body { background: #fff; }
       <!-- Step 2 -->
       <div data-step="2">
         <span class="gm-label">Gift amount</span>
+        <div class="gm-freq" id="gm-freq" role="group" aria-label="How often" hidden><button type="button" class="gm-freqbtn on" data-freq="once" aria-pressed="true">One-time</button><button type="button" class="gm-freqbtn" data-freq="monthly" aria-pressed="false">Monthly</button></div>
         <div class="gm-amts" id="gm-amts"></div>
         <div class="gm-lyhint" id="gm-lyhint" hidden></div>
         <div class="gm-levelline" id="gm-levelline"></div>
         <div class="gm-custom" id="gm-custom" hidden><input class="gm-input" id="gm-custom-amt" type="number" min="5" step="0.01" inputmode="decimal" placeholder="Enter amount" aria-label="Other amount"></div>
         <div class="gm-fielderr" id="gm-amt-err" hidden></div>
-        <p class="gm-monthly">This is a one-time gift. <a class="gm-link" id="gm-monthly" href="#" target="_blank" rel="noopener">Prefer to give monthly? Set up a recurring gift →</a></p>
+        <p class="gm-recur-note" id="gm-recur-note" hidden></p>
+        <p class="gm-monthly" id="gm-onetime-note">This is a one-time gift. <a class="gm-link" id="gm-monthly" href="#" target="_blank" rel="noopener">Prefer to give monthly? Set up a recurring gift →</a></p>
       </div>
 
       <div data-step="2">
@@ -355,7 +365,7 @@ html, body { background: #fff; }
       </div>
 
       <div class="gm-error" id="gm-error" hidden role="alert" data-step="2"></div>
-      <button type="button" class="gm-pay" id="gm-pay" data-step="2">Complete <span id="gm-pay-amt">$—</span> gift</button>
+      <button type="button" class="gm-pay" id="gm-pay" data-step="2">Complete <span id="gm-pay-amt">$—</span> <span id="gm-pay-word">gift</span></button>
       <div class="gm-secure" data-step="2">Secure payment processed by Blackbaud Merchant Services<br>We use your information to process your gift and send a receipt. <a href="https://www.trinityschoolnyc.org/terms-of-use" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Terms of Use &amp; Privacy Policy</a></div>
       <p class="gm-other" data-step="2">Prefer to give another way? Checks (payable to Trinity School) go to the Advancement Office, 139 West 91st Street, New York, NY 10024. For stock, wire or pledges, email <a class="gm-mail" href="mailto:trinityfund@trinityschoolnyc.org">trinityfund@trinityschoolnyc.org</a> or call <a class="gm-mail" href="tel:+12129326860" style="white-space:nowrap">(212) 932-6860</a>.</p>
     </div>
@@ -384,6 +394,7 @@ const cents = v => Math.round(parseFloat(v) * 100) / 100;   // exact dollars and
 const GD = window.__GD || {};
 let ME = GD.me || null;
 const CHANNEL = 'trinity-fund-page';
+const RECURRING = !!GD.recurring;   // the server sets this while monthly gifts are switched on (GD_RECURRING=on)
 // Where "give monthly" goes: the school's Blackbaud (NXT) form, which still takes recurring gifts.
 const MONTHLY_URL = 'https://host.nxt.blackbaud.com/donor-form?svcid=renxt&formId=b7f76b00-6335-4b03-9d2c-9eda536ae63c&envid=p-De4NWbbqzUeno2SrGlrLIQ&zone=usa';
 // Who-counts rule, same as the server's (giving-days-donors.js): any tag AND any grade AND class years. Empty = no limit.
@@ -540,6 +551,8 @@ function gmUpdate() {
   $gm('gm-levelline').textContent = earned.length ? 'Your gift: ' + earned.join(' · ') : '';
   $gm('gm-levelline').classList.toggle('in', L.hit.society !== undefined || L.hit.bluegold !== undefined);
   $gm('gm-pay-amt').textContent = a ? fmt$(a) : '$—';
+  $gm('gm-pay-word').textContent = gm.freq === 'monthly' ? 'monthly gift' : 'gift';
+  gmRecurNote();
   $gm('gm-pay').disabled = !a;
 }
 
@@ -781,7 +794,7 @@ $gm('gm-pay').addEventListener('click', () => {
   if (cardName.length < 2) { fieldErr('gm-cardname', 'gm-cardname-err', 'Please enter the name on your card.'); $gm('gm-cardname').focus(); return gmError('Please enter the name on your card.'); }
   fieldErr('gm-cardname', 'gm-cardname-err', '');
   toParent('scroll-top');   // inside the school's page the payment window opens over this frame: make sure the frame is on screen
-  gm.checkout.checkoutModal.openPaymentForm({ baseAmount: Math.round(gm.amount * 100), billingDetails: { name: cardName, email } });
+  gm.checkout.checkoutModal.openPaymentForm({ baseAmount: Math.round(gm.amount * 100), ...(RECURRING && gm.freq === 'monthly' ? { isRecurring: true } : {}), billingDetails: { name: cardName, email } });   // isRecurring: Blackbaud saves the card for the monthly gift
 });
 
 function gmThanks(total) {
@@ -789,6 +802,7 @@ function gmThanks(total) {
   $gm('gm-thanks-title').textContent = `Thank you, ${first}!`;
   $gm('gm-thanks-text').textContent = gm.mode === 'test'
     ? `Your ${fmt$(total)} test gift went through Blackbaud's test system. Nothing is charged; it is saved as a test gift.`
+    : RECURRING && gm.freq === 'monthly' ? `Your first ${fmt$(total)} gift to the Trinity Fund has been received, and your monthly gift will continue on ${gmNextPayment().date}. A receipt is on its way to your inbox.`
     : `Your ${fmt$(total)} gift to the Trinity Fund has been received. A receipt is on its way to your inbox.`;
   $gm('gm-spin').hidden = true;
   $gm('gm-body').hidden = true; $gm('gm-done').hidden = false; $gm('gm-thanks-title').focus();
@@ -823,6 +837,7 @@ function gmInitCheckout(configId) {
       first_name: $gm('gm-first').value.trim(), last_name: $gm('gm-last').value.trim(), email: $gm('gm-email').value.trim(), card_name: $gm('gm-cardname').value.replace(/\s+/g, ' ').trim(),
       anonymous: $gm('gm-anon').checked, employer_match: $gm('gm-match').checked, employer: $gm('gm-match').checked ? $gm('gm-employer').value.trim() : '', affiliations: gmAffiliations(), token: GD.token || null, source: GD.src || null,
       ...gmExtras(),
+      recurring: RECURRING && gm.freq === 'monthly' ? 'monthly' : undefined,
     };
     // The card is authorized, but the gift is only complete once our server has captured and saved it. Until it answers, show
     // "finalizing" (not "thank you") and ask the browser to warn before the tab is closed.
@@ -854,6 +869,32 @@ window.addEventListener('load', () => {
     .catch(() => { gm.configFailed = true; if (++tries < 12) setTimeout(load, Math.min(15000, 1500 * tries)); });
   load();
 });
+
+// ── Monthly gifts (only while the server has them switched on) ──
+const ord = n => n + (n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th');
+// The same day next month in New York, never later than the 28th: the server uses this rule for the first scheduled payment (giving-days-recurring.js).
+function gmNextPayment() {
+  let [y, m, d] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()).split('-').map(Number);
+  m += 1; if (m > 12) { m = 1; y += 1; } d = Math.min(d, 28);
+  return { day: d, date: new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) };
+}
+function gmRecurNote() {
+  const el = $gm('gm-recur-note'), on = RECURRING && gm.freq === 'monthly' && gm.amount > 0;
+  el.hidden = !on;
+  if (!on) return;
+  const n = gmNextPayment(), a = fmt$(gm.amount);
+  el.textContent = `By choosing Monthly, you authorize Trinity School to charge ${a} to this card today and again on the ${ord(n.day)} of every month, starting ${n.date}, until you cancel. Your card is saved securely by Blackbaud. To change or cancel at any time, email trinityfund@trinityschoolnyc.org or call (212) 932-6860.`;
+}
+gm.freq = 'once';
+if (RECURRING) {
+  $gm('gm-freq').hidden = false; $gm('gm-onetime-note').hidden = true;
+  $gm('gm-freq').addEventListener('click', e => {
+    const b = e.target.closest('.gm-freqbtn'); if (!b) return;
+    gm.freq = b.dataset.freq;
+    document.querySelectorAll('.gm-freqbtn').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
+    gmUpdate();
+  });
+}
 
 startPage();
 

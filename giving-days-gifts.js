@@ -8,6 +8,7 @@ const { loadGifts, giftTags, giftWallName, countStatus, invalidate } = require('
 const { sendGiftEmails, sendUnrecordedGiftAlert, sendSystemAlert, buildPersonalization } = require('./giving-days-emails');
 const watch = require('./giving-days-watch');
 const { sameOriginOnly } = require('./giving-days-origin');
+const recurring = require('./giving-days-recurring');
 
 const TAG_KEYS = TAGS.map(t => t.key);
 const GRADES = ['K', '1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
@@ -100,7 +101,7 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
       if (already) return res.json({ success: true, gift_id: already.id });
     } catch (err) { return fail(res, err); }
 
-    let captureErr = null;
+    let captureErr = null, capData = null;
     try {
       const r = await skyRequest({
         method: 'post',
@@ -109,6 +110,7 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
         headers: { 'Content-Type': 'application/json' },
       }, process.env.BBMS_API_KEY);
       console.log(`[GD] Payment captured: ${transaction_id} state: ${r.data && r.data.state || r.status}`);
+      capData = r.data;   // kept: for a monthly gift it carries the saved-card token (giving-days-recurring.js)
       watch.giftCaptured(req, amount);   // card-testing tripwire (emails the developer if tiny gifts pile up)
     } catch (err) { captureErr = err; }
     if (captureErr) {
@@ -139,6 +141,7 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
     // Payment is captured from here on: a database failure must not turn into an error for the donor.
     const declared = fromAffiliations(b.affiliations);
     const extras = cleanExtras(b);   // address, comment, tribute (the Trinity Fund page's form)
+    const wantsMonthly = b.recurring === 'monthly' && recurring.enabled();   // the Trinity Fund page's "Monthly" choice (only while GD_RECURRING=on)
     const row = {
       transaction_id, amount,
       first_name: name(b.first_name) || null, last_name: name(b.last_name) || null,
@@ -173,6 +176,14 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
         throw error;
       }
       invalidate();
+      // A monthly gift: store the rest of it (amount, next date, saved-card token) before answering, so a crash cannot lose the token.
+      let rec = null;
+      if (wantsMonthly) {
+        rec = await recurring.record({ id: data.id, transaction_id, amount, first_name: row.first_name, last_name: row.last_name, email: row.email, anonymous: row.anonymous, donor_id: row.donor_id, is_test: row.is_test, created_at: new Date().toISOString() }, capData);
+        if (!rec) {
+          try { await sendSystemAlert('A monthly gift could not be saved', `<p><strong>A donor chose a monthly gift, the first payment was captured and recorded, but the rest of the monthly gift could not be saved</strong> (have you run sql/gd-28-recurring.sql?).</p><p>Amount: ${esc(String(amount))}<br>Donor: ${esc((row.first_name || '') + ' ' + (row.last_name || ''))} ${esc(row.email || '')}<br>Transaction: <code>${esc(transaction_id)}</code></p><p>The saved-card token is only in Blackbaud now. Contact the donor to set up the monthly gift another way (the Blackbaud monthly form).</p>`, 'recurring-save'); } catch (alertErr) { console.error('[GD] monthly alert failed:', alertErr.message || alertErr); }
+        }
+      }
       // Answer the page now so the counter can refresh right away; the receipt and staff note go out behind the response.
       res.json({ success: true, gift_id: data.id });
       // Receipt to the donor and a note to staff (test gifts go to Andrew only). Never blocks or fails the gift.
@@ -184,6 +195,7 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
           donor = r.data;
         }
         const gift = { ...row, ...(match || {}), ...extras, id: data.id, created_at: new Date().toISOString() };
+        if (wantsMonthly) gift.recurring = rec ? { status: rec.status, start_date: rec.start_date } : { status: 'error' };   // for the receipt and the staff note
         gift.after_campaign = await afterCampaign();   // after Giving Days: the emails use Trinity Fund wording
         // Personal touches: the donor's audience text (reunion, senior parents, ...), the challenges they count toward, where their class stands.
         let personal = null;
@@ -203,9 +215,11 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
         } catch (pErr) { console.error('[GD] email personalization skipped:', pErr.message || pErr); }
         await sendGiftEmails(gift, donor, personal);
       } catch (mailErr) { console.error('[GD] gift emails failed:', mailErr.message || mailErr); }
+      // With GD_RECURRING_AUTO=on, a monthly gift for a donor we can match to an RE record is created in RE right away; otherwise staff do it in the admin.
+      if (rec && rec.status === 'ready' && recurring.autoCreate()) recurring.createInRE(rec.id).catch(e => console.error('[GD] automatic RE recurring gift failed:', e && e.message || e));
       return;
     } catch (err) {
-      console.error('[GD] UNRECORDED GIFT (payment captured, database write failed):', JSON.stringify({ ...row, ...extras }), err.message || err);
+      console.error('[GD] UNRECORDED GIFT (payment captured, database write failed):', JSON.stringify({ ...row, ...extras, monthly_requested: wantsMonthly }), err.message || err);
       try { await sendUnrecordedGiftAlert({ ...row, ...(match || {}), ...extras, created_at: new Date().toISOString(), after_campaign: await afterCampaign() }); } catch (mailErr) { console.error('[GD] alert email failed:', mailErr.message || mailErr); }
       return res.json({ success: true, gift_id: null });
     }

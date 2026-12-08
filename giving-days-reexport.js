@@ -121,7 +121,7 @@ module.exports = function mountGivingDaysReExport(app, { supabase, requireAdmin,
         rows.push(toCSV([
           re.get(g.donor_id) || '',
           `GDGIV-${String(seq.get(g.id)).padStart(4, '0')}`,
-          safe(full), 'Cash', fmtDate(g.created_at), amt.toFixed(2), g.anonymous ? 'Y' : '', '',
+          safe(full), 'Cash', fmtDate(g.created_at), amt.toFixed(2), g.anonymous ? 'Y' : '', g.recurring_id ? 'Monthly gift: first payment' : '',   // GFRef: marks the first payment of a monthly gift (the rest is the RE recurring gift)
           cfg.campaign, cfg.fund, cfg.appeal, 'Credit Card', type, safe(holder),
           cfg.ack_status, big ? cfg.big_letter : cfg.letter,
           '', 'BBMS Transaction ID', g.transaction_id, fmtDate(g.created_at),

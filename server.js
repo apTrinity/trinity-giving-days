@@ -2654,6 +2654,7 @@ try {
   require('./giving-days-offline')(app, { supabase, requireAdmin, skyRequest });
   require('./giving-days-querytest')(app, { requireAdmin, skyRequest });
   require('./giving-days-reexport')(app, { supabase, requireAdmin, skyRequest });
+  require('./giving-days-recurring')(app, { supabase, requireAdmin, skyRequest });   // monthly gifts: only used while GD_RECURRING=on
   require('./giving-days-gifts')(app, {
     supabase, requireAdmin, skyRequest, isLive: gdIsLive, loadCampaign: gdAdmin.loadCampaign,
     audiences: { loadPublished: gdAudiences.loadPublished, audienceFor: require('./giving-days-audiences').audienceFor },

@@ -121,6 +121,17 @@ const impactCard = p => {
     </div>`;
 };
 
+// The receipt's monthly-gift card. Only when the monthly gift was really set up (we hold the donor's saved card); the date is the next payment.
+function monthlyReceiptBlock(g) {
+  const r = g.recurring;
+  if (!r || !r.start_date || ['no_token', 'error'].includes(r.status)) return '';
+  const next = dateOnly(r.start_date);
+  return `<div style="padding:0 32px 22px;background-color:#ffffff;"><div style="background-color:#F4F2ED;border-top:4px solid #FCB104;padding:18px 22px 20px;">
+    <p style="margin:0 0 6px;font-size:17px;font-weight:bold;color:#02193B;">Your monthly gift</p>
+    <p style="margin:0;font-size:14px;line-height:1.6;color:#444;">Today's payment was your first. Your next gift of <strong style="color:#02193B;">${money(g.amount)}</strong> will be charged on <strong style="color:#02193B;">${esc(next)}</strong>, and on the same day each month after that until you cancel. To change or cancel your monthly gift at any time, write to <a href="mailto:trinityfund@trinityschoolnyc.org" style="color:#02193B;">trinityfund@trinityschoolnyc.org</a> or call (212) 932-6860.</p>
+  </div></div>`;
+}
+
 // ── Donor confirmation ───────────────────────────────────────────────────────
 // Mirrors the Giving Days page: navy header with the seal and wordmark, white main area with the logo and a
 // yellow-highlighted headline, white cards with yellow top edges, yellow button, navy footer with a yellow top edge.
@@ -199,6 +210,7 @@ function renderConfirmation(g, p) {
       </table>
     </div>
   </div>
+  ${monthlyReceiptBlock(g)}
   <!-- Matching gifts: warm-gray card, yellow top edge. Donors who said their employer matches get an acknowledgement instead of the prompt. -->
   <div style="padding:0 32px 34px;background-color:#ffffff;">
     ${matchCard}
@@ -212,6 +224,24 @@ function renderConfirmation(g, p) {
   </div>
 </div>
 </body></html>`;
+}
+
+const dateOnly = ymd => new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'America/New_York' });   // 2027-01-07 -> January 7, 2027
+// What staff should know about a monthly gift (giving-days-recurring.js): the first payment is this gift; the rest still has to be set up in RE.
+function monthlyStaffText(r, amount) {
+  const next = r.start_date ? ', next payment ' + dateOnly(r.start_date) : '';
+  const text = {
+    ready: 'Yes' + next + '. Ready: open the admin Monthly tab and create it in RE.',
+    needs_review: 'Yes' + next + '. Needs the donor\'s RE ID: open the admin Monthly tab, enter it, and create it in RE.',
+    creating: 'Yes' + next + '. Being created in RE now.',
+    created: 'Yes' + next + '. Created in RE automatically.',
+    check_in_re: 'Yes' + next + '. Check RE before trying again (admin Monthly tab).',
+    failed: 'Yes' + next + '. Could not be created in RE yet (admin Monthly tab).',
+    no_token: 'Chosen, but Blackbaud returned NO saved card. Contact the donor: only this first payment was taken.',
+    test: 'Yes (test gift: nothing to set up).',
+    error: 'Chosen, but the monthly part could NOT be saved. Contact the donor: only this first payment was taken.',
+  }[r.status] || 'Yes';
+  return esc(text);
 }
 
 // The mailing address a donor typed on the Trinity Fund page's form, as plain lines ("" when none).
@@ -240,6 +270,7 @@ function renderStaff(g, donor) {
     ${g.comments ? row('Comments', esc(g.comments).replace(/\n/g, '<br>')) : ''}
     ${mailingAddress(g) ? row('Mailing address', esc(mailingAddress(g)).replace(/\n/g, '<br>')) : ''}
     ${g.channel ? row('Made on', 'The Trinity Fund page (trinityschoolnyc.org)') : ''}
+    ${g.recurring ? row('Monthly gift', monthlyStaffText(g.recurring, g.amount), true) : ''}
     ${row('Mode', g.is_test ? 'TEST (nothing charged)' : 'Live')}
     ${row('Date', esc(when(g.created_at)))}
     ${row('Transaction ID', esc(g.transaction_id))}
