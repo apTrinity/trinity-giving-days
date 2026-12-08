@@ -108,8 +108,23 @@
 
     /* Audiences */
     /* One page width for every tab so the menu never jumps; the narrower tabs keep their content at a readable width, left-aligned under the menu. */
-    .panel:not(#panel-audiences):not(#panel-constituents):not(#panel-gifts) { max-width: 980px; }
+    .panel:not(#panel-audiences):not(#panel-constituents):not(#panel-gifts):not(#panel-form) { max-width: 980px; }
     body:has(#panel-gifts.active) main { max-width: 2000px; }   /* the Gifts table uses the whole window */
+    body:has(#panel-form.active) main { max-width: 1320px; }
+    /* Form editor */
+    .fe-grid { display: grid; grid-template-columns: minmax(0, 1fr) 560px; gap: 22px; align-items: start; }
+    @media (max-width: 1100px) { .fe-grid { grid-template-columns: 1fr; } }
+    .fe-right { position: sticky; top: 8px; display: grid; gap: 10px; }
+    #fe-frame { width: 100%; height: 760px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+    .fe-card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin-bottom: 14px; }
+    .fe-card h3 { font-size: 15px; color: var(--navy); margin-bottom: 4px; }
+    .fe-card .hint { margin-bottom: 12px; }
+    .fe-row { display: grid; grid-template-columns: 190px 1fr; gap: 10px; align-items: center; margin-bottom: 8px; }
+    .fe-row > span { font-size: 13px; font-weight: 600; color: var(--ink); }
+    .fe-sub { margin: 2px 0 8px 26px; display: grid; gap: 6px; }
+    .fe-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; position: sticky; top: 0; background: var(--cream, #faf8f3); padding: 8px 0; z-index: 5; }
+    .fe-dirty { font-size: 13px; font-weight: 700; color: #8a5a00; } .fe-clean { font-size: 13px; color: var(--mute); }
+    .fe-note { font-size: 12.5px; color: #8a5a00; margin-top: 4px; }
     .aud-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); gap: 20px; align-items: start; }
     @media (max-width: 960px) { .aud-grid { grid-template-columns: 1fr; } }
     .aud-right { position: sticky; top: 8px; display: grid; gap: 12px; }
@@ -257,6 +272,7 @@
       <button class="tab" data-tab="constituents">Constituents</button>
       <button class="tab" data-tab="gifts">Gifts</button>
       <button class="tab" data-tab="monthly">Monthly</button>
+      <button class="tab" data-tab="form">Form editor</button>
       <button class="tab" data-tab="re">Integration settings</button>
       <button class="tab" data-tab="settings">Campaign settings</button>
     </div>
@@ -338,6 +354,58 @@
       </div>
       <div id="mo-status" style="margin-bottom:14px"></div>
       <div id="mo-list"></div>
+    </section>
+
+    <section class="panel" id="panel-form">
+      <div class="head-row"><div><h2>Trinity Fund form editor</h2><p class="hint">Change the wording and options of the public gift form (the one on the school's Trinity Fund page). The preview on the right shows your edits as you type. Nothing reaches donors until you click Publish. Anything left blank shows the form's built-in wording.</p></div></div>
+      <div id="fe-sql" class="empty" style="padding:14px;text-align:left;margin-bottom:14px" hidden>Run <b>sql/gd-30-form-config.sql</b> in Supabase first. It adds the place these settings are saved. Until then the form shows its built-in wording and you can try edits here, but not publish them.</div>
+      <div class="fe-grid">
+        <div>
+          <div class="fe-bar"><button class="btn" id="fe-publish" disabled>Publish</button><button class="btn ghost" id="fe-discard" disabled>Discard changes</button><span id="fe-state" class="fe-clean">Loading…</span></div>
+
+          <div class="fe-card">
+            <h3>Gift amounts</h3>
+            <p class="hint">The preset buttons, smallest first. Separate with commas, no $ signs. Donors with their own suggested amounts (from last year's gift) still see those.</p>
+            <input type="text" id="fe-amounts" autocomplete="off" aria-label="Preset gift amounts">
+            <div class="fe-note" id="fe-amounts-note" hidden></div>
+            <label class="check" style="margin-top:10px"><input type="checkbox" id="fe-other"> Show the "Other" button, so donors can type their own amount</label>
+          </div>
+
+          <div class="fe-card">
+            <h3>Wording</h3>
+            <p class="hint">Gray text is what the form says now. Type to replace it; clear the box to go back to it.</p>
+            <div id="fe-texts"></div>
+          </div>
+
+          <div class="fe-card">
+            <h3>Parts of the form</h3>
+            <p class="hint">Untick to hide a part. Name, email, gift amount and name on card are always asked.</p>
+            <div class="fe-row" style="grid-template-columns:auto 1fr;margin-bottom:12px"><span>Giving levels</span><select id="fe-levels" aria-label="Giving levels: how they start"><option value="closed">Closed to start (donors click "See giving levels")</option><option value="open">Open to start (the levels are showing)</option><option value="hidden">Not shown at all</option></select></div>
+            <label class="check" style="margin-top:8px"><input type="checkbox" id="fe-s-connection"> "How are you connected to Trinity?" buttons</label>
+            <label class="check" style="margin-top:8px"><input type="checkbox" id="fe-s-address"> Mailing address</label>
+            <div class="fe-sub"><label class="check"><input type="checkbox" id="fe-addr-req"> Make the mailing address required</label></div>
+            <label class="check"><input type="checkbox" id="fe-s-comments"> Comments box</label>
+            <label class="check" style="margin-top:8px"><input type="checkbox" id="fe-s-tribute"> In honor / in memory of someone</label>
+            <div class="fe-sub">
+              <div class="fe-row" style="margin:0"><label class="check"><input type="checkbox" id="fe-tt-honor"> Offer this choice</label><input type="text" id="fe-tl-honor" maxlength="40" aria-label="Wording of the honor choice"></div>
+              <div class="fe-row" style="margin:0"><label class="check"><input type="checkbox" id="fe-tt-memory"> Offer this choice</label><input type="text" id="fe-tl-memory" maxlength="40" aria-label="Wording of the memory choice"></div>
+            </div>
+            <label class="check" style="margin-top:8px"><input type="checkbox" id="fe-s-anonymous"> "Remain anonymous" checkbox</label>
+            <label class="check" style="margin-top:8px"><input type="checkbox" id="fe-s-match"> Employer matching box</label>
+          </div>
+
+          <div class="fe-card">
+            <h3>Earlier versions</h3>
+            <p class="hint">Each time you publish, the version it replaces is kept here (the last 20). "Load into editor" puts it back in the boxes above; it goes live only when you click Publish.</p>
+            <div id="fe-history"></div>
+            <div style="margin-top:10px"><button class="btn small ghost" id="fe-reset">Clear every setting (built-in form)</button></div>
+          </div>
+        </div>
+        <div class="fe-right">
+          <div style="display:flex;gap:8px;align-items:center"><span class="hint" style="margin:0">Preview step:</span><button class="btn small" id="fe-step1">1 Your info</button><button class="btn small ghost" id="fe-step2">2 Your gift</button><a class="btn small ghost" href="/give" target="_blank" rel="noopener" style="text-decoration:none;margin-left:auto">Open the live form ↗</a></div>
+          <iframe id="fe-frame" title="Live preview of the Trinity Fund gift form" src="/give"></iframe>
+        </div>
+      </div>
     </section>
 
     <section class="panel" id="panel-re">
@@ -752,6 +820,7 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + b.dataset.tab));
   if (b.dataset.tab === 'gifts') loadGifts();
   if (b.dataset.tab === 'monthly') loadMonthly();
+  if (b.dataset.tab === 'form') loadFormEditor();
   if (b.dataset.tab === 'constituents') loadDonors();
   if (b.dataset.tab === 're') { pollQt(); pollSync(); pollMc(); pollOff(); }
   if (b.dataset.tab === 'challenges') loadChallenges();
@@ -763,6 +832,103 @@ $('g-refresh').onclick = async () => {
   const b = $('g-refresh'); b.disabled = true; b.textContent = '↻ Refreshing…';
   try { await loadGifts(); } finally { b.disabled = false; b.textContent = '↻ Refresh'; }
 };
+
+// ── Form editor (public Trinity Fund form: wording and options) ──
+const FE_TEXT = [
+  ['intro_title', 'Step 1 heading'], ['intro_text', 'Step 1 sentence under it'],
+  ['address_label', 'Address heading'], ['address_hint', 'Address note (shown in brackets)'],
+  ['comments_label', 'Comments heading'], ['comments_hint', 'Comments note (in brackets)'],
+  ['tribute_check', 'Tribute checkbox'], ['anon_check', 'Anonymous checkbox'],
+  ['thanks_text', 'Thank-you message, one-time gift (use {amount} for the gift amount)'],
+];
+const FE_SHOW = ['connection', 'address', 'comments', 'tribute', 'anonymous', 'match'];
+const FE = { published: {}, history: [], defaults: null, loaded: false, needsSql: false };
+const feAmountsOf = txt => { const bad = []; const ok = []; String(txt || '').split(/[\s,]+/).map(t => t.replace(/^\$/, '')).filter(Boolean).forEach(t => { const n = Number(t); if (Number.isFinite(n) && n >= 5 && n <= 1000000) ok.push(Math.round(n * 100) / 100); else bad.push(t); }); return { list: [...new Set(ok)].sort((a, b) => a - b).slice(0, 10), bad, more: new Set(ok).size > 10 }; };
+// The editor's boxes → a config (only what differs from the built-in form)
+function feRead() {
+  const c = {};
+  const a = feAmountsOf($('fe-amounts').value); if (a.list.length) c.amounts = a.list;
+  if (!$('fe-other').checked) c.other = false;
+  const text = {}; FE_TEXT.forEach(([k]) => { const v = $('fe-t-' + k).value.replace(/\s+/g, ' ').trim(); if (v) text[k] = v; }); if (Object.keys(text).length) c.text = text;
+  const show = {}; FE_SHOW.forEach(k => { if (!$('fe-s-' + k).checked) show[k] = false; }); if (Object.keys(show).length) c.show = show;
+  const lv = $('fe-levels').value; if (lv === 'hidden') { show.levels = false; c.show = show; } else if (lv === 'open') c.levels_start = 'open';
+  if ($('fe-addr-req').checked && show.address !== false) c.address_required = true;
+  const tt = {};
+  ['honor', 'memory'].forEach(k => { const e = {}; if (!$('fe-tt-' + k).checked) e.on = false; const l = $('fe-tl-' + k).value.replace(/\s+/g, ' ').trim(); if (l) e.label = l; if (Object.keys(e).length) tt[k] = e; });
+  if (Object.keys(tt).length) c.tribute_types = tt;
+  return c;
+}
+// A config → the editor's boxes
+function feWrite(c) {
+  c = c || {};
+  $('fe-amounts').value = (c.amounts || []).join(', ');
+  $('fe-other').checked = c.other !== false;
+  FE_TEXT.forEach(([k]) => { $('fe-t-' + k).value = (c.text || {})[k] || ''; });
+  FE_SHOW.forEach(k => { $('fe-s-' + k).checked = (c.show || {})[k] !== false; });
+  $('fe-addr-req').checked = !!c.address_required;
+  $('fe-levels').value = (c.show || {}).levels === false ? 'hidden' : c.levels_start === 'open' ? 'open' : 'closed';
+  ['honor', 'memory'].forEach(k => { const t = (c.tribute_types || {})[k] || {}; $('fe-tt-' + k).checked = t.on !== false; $('fe-tl-' + k).value = t.label || ''; });
+  feChanged();
+}
+let feTimer = null;
+function feChanged() {
+  $('fe-addr-req').disabled = !$('fe-s-address').checked;
+  ['honor', 'memory'].forEach(k => { $('fe-tt-' + k).disabled = !$('fe-s-tribute').checked; $('fe-tl-' + k).disabled = !$('fe-s-tribute').checked || !$('fe-tt-' + k).checked; });
+  const a = feAmountsOf($('fe-amounts').value), n = $('fe-amounts-note');
+  n.hidden = !(a.bad.length || a.more);
+  n.textContent = a.bad.length ? `Not used: ${a.bad.join(', ')} (amounts must be numbers from $5 up).` : 'Only the first 10 amounts are used.';
+  const dirty = JSON.stringify(feRead()) !== JSON.stringify(FE.published);
+  $('fe-state').className = dirty ? 'fe-dirty' : 'fe-clean';
+  $('fe-state').textContent = !FE.loaded ? 'Loading…' : dirty ? 'You have changes that are not published yet.' : 'What you see is what donors see.';
+  $('fe-publish').disabled = !dirty || FE.needsSql; $('fe-discard').disabled = !dirty;
+  clearTimeout(feTimer); feTimer = setTimeout(fePush, 120);
+}
+function fePush() { const f = $('fe-frame'); try { f.contentWindow.postMessage({ source: 'gd-form-editor', type: 'apply', config: feRead() }, location.origin); } catch (e) { /* the preview is still loading */ } }
+// The form tells us its built-in wording; it becomes the gray placeholder text
+window.addEventListener('message', e => {
+  if (e.origin !== location.origin || !e.data || e.data.source !== 'gd-form-page' || e.data.type !== 'defaults') return;
+  FE.defaults = e.data.defaults || {};
+  FE_TEXT.forEach(([k]) => { $('fe-t-' + k).placeholder = FE.defaults[k] || ''; });
+  $('fe-amounts').placeholder = (FE.defaults.amounts || []).join(', ');
+  $('fe-tl-honor').placeholder = FE.defaults.tribute_honor || ''; $('fe-tl-memory').placeholder = FE.defaults.tribute_memory || '';
+  fePush();
+});
+const feSummary = c => { const bits = []; if (c.amounts) bits.push('amounts'); if (c.other === false) bits.push('no Other button'); if (c.text) bits.push(Object.keys(c.text).length + ' wording'); if (c.show) bits.push(Object.keys(c.show).length + ' hidden'); if (c.address_required) bits.push('address required'); if (c.tribute_types) bits.push('tribute choices'); return bits.length ? bits.join(', ') : 'Built-in form (no settings)'; };
+function feRenderHistory() {
+  const el = $('fe-history');
+  if (!FE.history.length) { el.innerHTML = '<div class="empty" style="padding:10px;text-align:left">No earlier versions yet.</div>'; return; }
+  el.innerHTML = '<div class="table-wrap"><table class="tbl"><thead><tr><th>Replaced</th><th>By</th><th>What it had</th><th></th></tr></thead><tbody>' + FE.history.map((h, i) =>
+    `<tr><td>${esc(new Date(h.at).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }))}</td><td>${esc(h.by || '')}</td><td>${esc(feSummary(h.config || {}))}</td><td><button class="btn small ghost fe-load" data-i="${i}">Load into editor</button></td></tr>`).join('') + '</tbody></table></div>';
+}
+async function loadFormEditor() {
+  if (!$('fe-texts').children.length) {
+    $('fe-texts').innerHTML = FE_TEXT.map(([k, label]) => `<div class="fe-row"><span>${esc(label)}</span><input type="text" id="fe-t-${k}" maxlength="${k === 'thanks_text' ? 400 : k === 'intro_text' ? 300 : 160}" autocomplete="off"></div>`).join('');
+    document.querySelectorAll('#panel-form input, #panel-form select').forEach(i => { i.addEventListener('input', feChanged); i.addEventListener('change', feChanged); });
+  }
+  try {
+    const j = await api('GET', '/api/admin/gd/form-config');
+    FE.published = j.config || {}; FE.history = j.history || []; FE.needsSql = !!j.needs_sql; FE.loaded = true;
+    $('fe-sql').hidden = !FE.needsSql;
+    if (!feDirtyNow()) feWrite(FE.published); else feChanged();
+    feRenderHistory();
+  } catch (e) { $('fe-state').textContent = 'Could not load: ' + e.message; }
+}
+const feDirtyNow = () => FE.loaded && $('fe-state').className === 'fe-dirty';
+$('fe-publish').onclick = async () => {
+  const b = $('fe-publish'); b.disabled = true; b.textContent = 'Publishing…';
+  try {
+    const j = await api('PUT', '/api/admin/gd/form-config', { config: feRead() });
+    FE.published = j.config || {}; FE.history = j.history || FE.history; feWrite(FE.published); feRenderHistory();
+    toast(j.unchanged ? 'Nothing was different.' : 'Published. The live form shows it within about 20 seconds.');
+  } catch (e) { toast('Could not publish: ' + e.message, true); }
+  b.textContent = 'Publish'; feChanged();
+};
+$('fe-discard').onclick = () => feWrite(FE.published);
+$('fe-reset').onclick = () => { feWrite({}); toast('Every setting is cleared in the editor. Click Publish to make it live.'); };
+$('fe-history').addEventListener('click', e => { const b = e.target.closest('.fe-load'); if (!b) return; feWrite(FE.history[+b.dataset.i].config || {}); toast('Loaded. Check the preview, then click Publish to make it live.'); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+// Preview step buttons
+$('fe-step1').onclick = () => { $('fe-step1').classList.remove('ghost'); $('fe-step2').classList.add('ghost'); $('fe-frame').contentWindow.postMessage({ source: 'gd-form-editor', type: 'step', step: 1 }, location.origin); };
+$('fe-step2').onclick = () => { $('fe-step2').classList.remove('ghost'); $('fe-step1').classList.add('ghost'); $('fe-frame').contentWindow.postMessage({ source: 'gd-form-editor', type: 'step', step: 2 }, location.origin); };
 
 // ── Monthly gifts (recurring) ──
 const MO_STATUS = { needs_review: ['Needs RE ID', 'warn'], ready: ['Ready to create', 'ok'], creating: ['Creating…', 'run'], created: ['Created in RE', 'ok'], check_in_re: ['Check RE first', 'bad'],

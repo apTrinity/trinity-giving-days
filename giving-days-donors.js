@@ -220,6 +220,7 @@ module.exports = function mountGivingDaysDonors(app, { supabase, loadCampaign, a
     let auds = [];
     if (audiences) { try { auds = await audiences.loadPublished(); } catch (err) { console.error('give page audiences:', err.message); } }
     if (auds.length) data.audiences = auds;   // the audience text a visitor sees for what they tick on the form
+    try { const f = await require('./giving-days-formconfig').loadPublished(supabase); if (f) data.form = f; } catch (err) { /* the built-in form is the fallback */ }   // wording and options set in the admin Form editor
     if (require('./giving-days-recurring').enabled()) data.recurring = true;   // GD_RECURRING=on shows the Monthly choice (giving-days-recurring.js)
     const persona = demoPersona(req.query.p);
     const token = typeof req.query.t === 'string' && TOKEN_RE.test(req.query.t) ? req.query.t : null;

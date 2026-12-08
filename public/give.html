@@ -225,6 +225,8 @@ html, body { background: #fff; }
 .gm-levelline.in { background: var(--navy-10); color: var(--navy); }
 .gm-levelline:empty { display: none; }
 .gm-opt { font-weight: 400; text-transform: none; letter-spacing: 0; }
+.gm-opt:not(:empty)::before { content: "("; } .gm-opt:not(:empty)::after { content: ")"; }
+.gm-cfg-off { display: none !important; }   /* hidden by the admin Form editor */
 .gm-textarea { resize: vertical; min-height: 76px; font-family: inherit; }
 .gm-monthly { margin-top: 10px; font-size: 12.5px; color: var(--ink-muted); }
 .gm-monthly .gm-link { letter-spacing: 0; }
@@ -308,7 +310,7 @@ html.fit, html.fit body { overflow: hidden; }
 
       <!-- Step 1 -->
       <div data-step="1">
-        <div class="gm-stephead" id="gm-stephead"><h3>First, who is giving?</h3><p>We use your email to personalize your gift. It only takes a moment.</p></div>
+        <div class="gm-stephead" id="gm-stephead"><h3 id="gm-intro-title">First, who is giving?</h3><p id="gm-intro-text">We use your email to personalize your gift. It only takes a moment.</p></div>
         <div class="gm-stack">
           <div class="gm-row" id="gm-names">
             <input class="gm-input" id="gm-first" placeholder="First name" autocomplete="given-name" aria-label="First name">
@@ -341,7 +343,7 @@ html.fit, html.fit body { overflow: hidden; }
         <p class="gm-monthly" id="gm-onetime-note">This is a one-time gift. <a class="gm-link" id="gm-monthly" href="#" target="_blank" rel="noopener">Prefer to give monthly? Set up a recurring gift →</a></p>
       </div>
 
-      <div data-step="2">
+      <div data-step="2" id="gm-sec-connection">
         <span class="gm-label">How are you connected to Trinity?</span>
         <div class="gm-chips" id="gm-affs">
           <button type="button" class="gm-chip" data-aff="alumni">Alumni</button>
@@ -357,8 +359,8 @@ html.fit, html.fit body { overflow: hidden; }
         </div>
       </div>
 
-      <div data-step="2">
-        <span class="gm-label">Mailing address <span class="gm-opt">(optional, and please provide if you've recently moved)</span></span>
+      <div data-step="2" id="gm-sec-address">
+        <span class="gm-label"><span id="gm-address-label">Mailing address</span> <span class="gm-opt" id="gm-address-hint">optional, and please provide if you've recently moved</span></span>
         <div class="gm-stack">
           <input class="gm-input" id="gm-country" list="gm-countries" value="United States" autocomplete="country-name" aria-label="Country">
           <datalist id="gm-countries"><option value="United States"><option value="Canada"><option value="United Kingdom"><option value="Australia"><option value="France"><option value="Germany"><option value="Hong Kong"><option value="India"><option value="Ireland"><option value="Italy"><option value="Japan"><option value="Mexico"><option value="Singapore"><option value="Spain"><option value="Switzerland"></datalist>
@@ -372,26 +374,26 @@ html.fit, html.fit body { overflow: hidden; }
         </div>
       </div>
 
-      <div data-step="2">
-        <label class="gm-label" for="gm-comments">Comments <span class="gm-opt">(optional)</span></label>
+      <div data-step="2" id="gm-sec-comments">
+        <label class="gm-label" for="gm-comments"><span id="gm-comments-label">Comments</span> <span class="gm-opt" id="gm-comments-hint">optional</span></label>
         <textarea class="gm-input gm-textarea" id="gm-comments" rows="3" maxlength="1000" aria-label="Comments"></textarea>
       </div>
 
-      <div data-step="2">
+      <div data-step="2" id="gm-sec-options">
         <span class="gm-label">Gift options</span>
         <div class="gm-stack">
-          <label class="gm-check"><input type="checkbox" id="gm-tribute"> This gift is in honor or in memory of someone</label>
+          <label class="gm-check" id="gm-tribute-row"><input type="checkbox" id="gm-tribute"> <span id="gm-tribute-text">This gift is in honor or in memory of someone</span></label>
           <div class="gm-subfield" id="gm-tribute-box" hidden>
             <label for="gm-tribute-type">This gift is</label>
             <select class="gm-select" id="gm-tribute-type"><option value="honor">In honor of</option><option value="memory">In memory of</option></select>
             <label for="gm-tribute-name">Name</label>
             <input class="gm-input" id="gm-tribute-name" maxlength="200" placeholder="Who is this gift for?" autocomplete="off">
           </div>
-          <label class="gm-check"><input type="checkbox" id="gm-anon"> I would like this gift to remain anonymous</label>
+          <label class="gm-check" id="gm-anon-row"><input type="checkbox" id="gm-anon"> <span id="gm-anon-text">I would like this gift to remain anonymous</span></label>
         </div>
       </div>
 
-      <div class="gm-matchbox" data-step="2">
+      <div class="gm-matchbox" data-step="2" id="gm-sec-match">
         <div class="gm-matchhead"><b>Does your employer match gifts?</b><small>A match can double your gift.</small></div>
         <a class="gm-lookup" id="gm-match-open" href="https://www.trinityschoolnyc.org/support-trinity/matching-gifts" target="_blank" rel="noopener" aria-expanded="false" aria-controls="gm-match-panel">Search for your employer →</a>
         <div class="gm-matchpanel" id="gm-match-panel" hidden><button type="button" class="gm-matchuse gm-matchuse-top" hidden></button><div id="dd-container"></div><button type="button" class="gm-matchuse gm-matchuse-bottom" hidden></button><p class="gm-matchnote" id="gm-match-note" hidden>The lookup didn’t load. <a class="gm-link" href="https://www.trinityschoolnyc.org/support-trinity/matching-gifts" target="_blank" rel="noopener">Open it in a new tab →</a></p></div>
@@ -452,7 +454,7 @@ function qual(c, d) {
 let ASK = { on: true, steps: 2 };   // show only levels near last year's gift
 
 const GM_MIN_GIFT = 5;   // smallest online gift (the server enforces it too: GD_MIN_GIFT in giving-days-gifts.js)
-const GM_AMOUNTS = [100, 250, 500, 1709, 2500, 5000, 10000];
+let GM_AMOUNTS = [100, 250, 500, 1709, 2500, 5000, 10000];   // the Form editor can replace these (gmApplyForm)
 // Giving levels, highest first. [name, minimum, label]
 const GM_SOCIETY = [
   ['William Huddleston Circle', 100000, '$100,000+'],
@@ -480,6 +482,10 @@ const GM_BLUEGOLD = [
   ['Supporter', 100, '$100–$249', 2017],
 ];
 const gm = { amount: 0, mode: 'test', checkout: null, ready: false };
+// ── Settings from the admin Form editor (window.__GD.form; blank = the wording and options in this file) ──
+let CFG = {};
+const hidCfg = k => (CFG.show || {})[k] === false;
+const DEF = { thanks_text: 'Your {amount} gift to the Trinity Fund has been received. A receipt is on its way to your inbox.' };   // the rest is read from the page below
 const $gm = id => document.getElementById(id);
 const STEPS = true;
 const ME0 = ME;
@@ -505,7 +511,7 @@ const gmLead = () => !!(ME && ME.leadership);   // leadership appeal code (1A / 
 function gmAmountList() {
   const ly = ME && ME.ly;
   if (gmAsks().length && (ME.ask_a || ME.ask_b)) return gmAsks();
-  if (gmLead() && !ly) return GM_AMOUNTS.filter(a => a >= 1709);
+  if (gmLead() && !ly) { const hi = GM_AMOUNTS.filter(a => a >= 1709); return hi.length ? hi : GM_AMOUNTS; }
   if (!ASK.on || !ly) return GM_AMOUNTS;
   const all = new Set([...GM_AMOUNTS, 25, 50]);
   [GM_SOCIETY, GM_FRIENDS, GM_BLUEGOLD].forEach(L => L.forEach(t => { if (t[1] % 25 === 0 || t[1] === 1709) all.add(t[1]); }));   // round level starts only (not $101)
@@ -517,7 +523,7 @@ function gmBuildAmounts() {
   const asks = (ME && (ME.ask_a || ME.ask_b)) ? gmAsks() : [];
   gm.amount = asks.length ? asks[Math.floor((asks.length - 1) / 2)] : ASK.on && ly ? ly : 0;   // the middle ask is pre-selected for a donor with personal asks; nobody else starts with an amount chosen
   $gm('gm-amts').innerHTML = list.map(a => `<button type="button" class="gm-amt${a === gm.amount ? ' on' : ''}" data-amt="${a}">${fmt$(a)}</button>`).join('') +
-    '<button type="button" class="gm-amt" data-amt="other">Other</button>';
+    (CFG.other === false ? '' : '<button type="button" class="gm-amt" data-amt="other">Other</button>');
   $gm('gm-custom').hidden = true;
   const h = $gm('gm-lyhint');
   h.hidden = true; h.textContent = '';   // last year's gift still personalizes the amounts, but this form does not show it
@@ -623,12 +629,12 @@ function gmUpdate() {
   $gm('gm-pay').disabled = !a;
 }
 
-$gm('gm-levelsbtn').addEventListener('click', () => {
-  const open = $gm('gm-levelspanel').hidden;
+function gmLevelsOpen(open) {
   $gm('gm-levelspanel').hidden = !open;
   $gm('gm-levelsbtn').setAttribute('aria-expanded', String(open));
   $gm('gm-levelsbtn').querySelector('.gm-lv-txt').textContent = open ? 'Hide giving levels' : 'See giving levels';
-});
+}
+$gm('gm-levelsbtn').addEventListener('click', () => gmLevelsOpen($gm('gm-levelspanel').hidden));
 
 $gm('gm-amts').addEventListener('click', e => {
   const b = e.target.closest('.gm-amt'); if (!b) return;
@@ -780,9 +786,10 @@ $gm('gm-monthly').href = MONTHLY_URL;
 // The extra details the Blackbaud form used to collect (all optional; the server keeps only what is filled in)
 function gmExtras() {
   const v = id => $gm(id).value.replace(/\s+/g, ' ').trim();
-  const out = { channel: CHANNEL, address: v('gm-address'), city: v('gm-city'), zip: v('gm-zip'), country: v('gm-country'), state: isUS() ? $gm('gm-state').value : v('gm-state-text') };
-  const c = $gm('gm-comments').value.trim(); if (c) out.comments = c;
-  if ($gm('gm-tribute').checked) { out.tribute_type = $gm('gm-tribute-type').value; out.tribute_name = v('gm-tribute-name'); }
+  const hid = k => (CFG.show || {})[k] === false;   // hidden in the Form editor: nothing from that part is sent, even if a browser filled it in
+  const out = { channel: CHANNEL, address: hid('address') ? '' : v('gm-address'), city: hid('address') ? '' : v('gm-city'), zip: hid('address') ? '' : v('gm-zip'), country: hid('address') ? '' : v('gm-country'), state: hid('address') ? '' : isUS() ? $gm('gm-state').value : v('gm-state-text') };
+  const c = hid('comments') ? '' : $gm('gm-comments').value.trim(); if (c) out.comments = c;
+  if (!hid('tribute') && $gm('gm-tribute').checked) { out.tribute_type = $gm('gm-tribute-type').value; out.tribute_name = v('gm-tribute-name'); }
   return out;
 }
 
@@ -855,6 +862,7 @@ $gm('gm-pay').addEventListener('click', () => {
   if (!gm.amount || gm.amount < GM_MIN_GIFT) { (document.querySelector('.gm-amt.on') || document.querySelector('.gm-amt') || {focus() {}}).focus(); return gmError(gm.amount ? 'The minimum gift is $' + GM_MIN_GIFT + '.' : 'Please choose or enter a gift amount.'); }
   if (gm.amount > 1000000) return gmError('For a gift over $1,000,000, please contact the Advancement Office at (212) 932-6860.');
   const x = gmExtras();
+  if (CFG.address_required && !x.address) { $gm('gm-address').focus(); return gmError('Please add your mailing address.'); }
   if (x.address && !x.city) { $gm('gm-city').focus(); return gmError('Please add your city, or clear the street address.'); }
   if (x.address && isUS() && (!x.state || !x.zip)) { ($gm(x.state ? 'gm-zip' : 'gm-state')).focus(); return gmError('Please add your state and ZIP code, or clear the street address.'); }
   if ($gm('gm-tribute').checked && !x.tribute_name) { $gm('gm-tribute-name').focus(); return gmError('Please enter the name of the person this gift honors or remembers.'); }
@@ -875,7 +883,7 @@ function gmThanks(total) {
   $gm('gm-thanks-text').textContent = gm.mode === 'test'
     ? `Your ${fmt$(total)} test gift went through Blackbaud's test system. Nothing is charged; it is saved as a test gift.`
     : RECURRING && gm.freq === 'monthly' ? `Your first ${fmt$(total)} gift to the Trinity Fund has been received, and your monthly gift will continue on ${gmNextPayment().date}. A receipt is on its way to your inbox.`
-    : `Your ${fmt$(total)} gift to the Trinity Fund has been received. A receipt is on its way to your inbox.`;
+    : ((CFG.text && CFG.text.thanks_text) || DEF.thanks_text).replace(/\{amount\}/g, fmt$(total));
   $gm('gm-spin').hidden = true;
   $gm('gm-body').hidden = true; $gm('gm-done').hidden = false; $gm('gm-thanks-title').focus();
 }
@@ -907,7 +915,7 @@ function gmInitCheckout(configId) {
     const body = {
       transaction_id: e.transaction.id, amount: total,
       first_name: $gm('gm-first').value.trim(), last_name: $gm('gm-last').value.trim(), email: $gm('gm-email').value.trim(), card_name: $gm('gm-cardname').value.replace(/\s+/g, ' ').trim(),
-      anonymous: $gm('gm-anon').checked, employer_match: $gm('gm-match').checked, employer: $gm('gm-match').checked ? $gm('gm-employer').value.trim() : '', affiliations: gmAffiliations(), token: GD.token || null, source: GD.src || null,
+      anonymous: !hidCfg('anonymous') && $gm('gm-anon').checked, employer_match: !hidCfg('match') && $gm('gm-match').checked, employer: !hidCfg('match') && $gm('gm-match').checked ? $gm('gm-employer').value.trim() : '', affiliations: gmAffiliations(), token: GD.token || null, source: GD.src || null,
       ...gmExtras(),
       recurring: RECURRING && gm.freq === 'monthly' ? 'monthly' : undefined,
     };
@@ -966,6 +974,59 @@ if (RECURRING) {
     document.querySelectorAll('.gm-freqbtn').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-pressed', String(x === b)); });
     gmUpdate();
   });
+}
+
+// Applies the Form editor's settings. Safe to run again (the editor's live preview does); anything not set shows the built-in wording and options.
+function gmApplyForm(cfg) {
+  CFG = cfg && typeof cfg === 'object' ? cfg : {};
+  const t = CFG.text || {}, tt = CFG.tribute_types || {};
+  const txt = (id, key) => { $gm(id).textContent = t[key] || DEF[key]; };
+  ['intro_title:gm-intro-title', 'intro_text:gm-intro-text', 'address_label:gm-address-label', 'comments_label:gm-comments-label', 'tribute_check:gm-tribute-text', 'anon_check:gm-anon-text'].forEach(p => { const [k, id] = p.split(':'); txt(id, k); });
+  // Hints: the built-in one, or the editor's; a required address has no "optional" hint unless the editor wrote one
+  $gm('gm-address-hint').textContent = t.address_hint || (CFG.address_required ? '' : DEF.address_hint);
+  $gm('gm-comments-hint').textContent = t.comments_hint || DEF.comments_hint;
+  const off = (id, v) => $gm(id).classList.toggle('gm-cfg-off', !!v);
+  ['gm-levelsbtn', 'gm-levelspanel', 'gm-levelline'].forEach(id => off(id, hidCfg('levels')));   // the "See giving levels" link, its panel, and the "Your gift: …" line
+  // Whether the levels panel starts open or closed (closed unless the editor says open). Only applied when that setting changes, so a donor's own open/close is not undone.
+  const start = CFG.levels_start === 'open' ? 'open' : 'closed';
+  if (gm.levelsStart !== start) { gm.levelsStart = start; gmLevelsOpen(start === 'open'); }
+  off('gm-sec-connection', hidCfg('connection'));
+  off('gm-sec-address', hidCfg('address'));
+  off('gm-sec-comments', hidCfg('comments'));
+  off('gm-sec-match', hidCfg('match'));
+  // Tribute: the honor / memory choices that are on, with their labels; none on = no tribute option at all
+  const sel = $gm('gm-tribute-type'), keep = sel.value;
+  const kinds = ['honor', 'memory'].filter(k => (tt[k] || {}).on !== false);
+  sel.innerHTML = kinds.map(k => `<option value="${k}">${esc((tt[k] || {}).label || DEF['tribute_' + k])}</option>`).join('');
+  if (kinds.includes(keep)) sel.value = keep;
+  const noTribute = hidCfg('tribute') || !kinds.length;
+  off('gm-tribute-row', noTribute); if (noTribute) { $gm('gm-tribute').checked = false; $gm('gm-tribute-box').hidden = true; }
+  off('gm-anon-row', hidCfg('anonymous')); if (hidCfg('anonymous')) $gm('gm-anon').checked = false;
+  if (hidCfg('match')) { $gm('gm-match').checked = false; }
+  off('gm-sec-options', noTribute && hidCfg('anonymous'));
+  // Amounts and the Other button
+  const amts = Array.isArray(CFG.amounts) && CFG.amounts.length ? CFG.amounts : DEF.amounts;
+  const redo = JSON.stringify(amts) !== JSON.stringify(GM_AMOUNTS) || (CFG.other === false) !== !document.querySelector('.gm-amt[data-amt="other"]');
+  GM_AMOUNTS = amts;
+  if (redo) { gmBuildAmounts(); gmUpdate(); }
+}
+const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+(function captureDefaults() {   // what the page says before any setting is applied: the editor shows these as its starting values
+  const g = id => $gm(id).textContent;
+  Object.assign(DEF, { intro_title: g('gm-intro-title'), intro_text: g('gm-intro-text'), address_label: g('gm-address-label'), address_hint: g('gm-address-hint'), comments_label: g('gm-comments-label'), comments_hint: g('gm-comments-hint'),
+    tribute_check: g('gm-tribute-text'), anon_check: g('gm-anon-text'), amounts: GM_AMOUNTS.slice(), tribute_honor: 'In honor of', tribute_memory: 'In memory of' });
+})();
+gmApplyForm(GD.form);
+// Inside the admin Form editor (same site, framed) the page shows unsaved settings as they are typed, and reports its built-in wording back
+if (embedded) {
+  window.addEventListener('message', e => { if (e.origin === location.origin && e.source === window.parent && e.data && e.data.source === 'gd-form-editor') {
+    if (e.data.type === 'apply') gmApplyForm(e.data.config);
+    if (e.data.type === 'step') {   // the editor's "Preview step" buttons: made-up details are filled in so step 2 can be shown
+      if (e.data.step === 2) { if (!$gm('gm-first').value) $gm('gm-first').value = 'Sample'; if (!$gm('gm-last').value) $gm('gm-last').value = 'Donor'; if (!$gm('gm-email').value) $gm('gm-email').value = 'sample.donor@example.com'; gmWhoFill(); }
+      gmSetStep(e.data.step === 2 ? 2 : 1);
+    }
+  } });
+  try { window.parent.postMessage({ source: 'gd-form-page', type: 'defaults', defaults: DEF }, location.origin); } catch (e) { /* not framed by the editor */ }
 }
 
 startPage();
