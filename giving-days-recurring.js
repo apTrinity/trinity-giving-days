@@ -196,7 +196,14 @@ async function createInRE(id, constituentOverride) {
     const reId = r.data && (r.data.id || r.data.gift_id) ? String(r.data.id || r.data.gift_id) : null;
     await set({ status: 'created', re_gift_id: reId, note: reId ? null : 'Created in RE, but Blackbaud did not return the gift id. Look for lookup ID ' + buildReGift(rec, ids, null).lookup_id + '.' });
     console.log(`[GD] RE recurring gift created for monthly gift ${id} (RE gift ${reId || 'id not returned'})`);
-    return { ok: true, re_gift_id: reId };
+    // Second step, in the same click: record the first payment (already charged) on the new recurring gift. If it cannot be done the recurring gift stays
+    // created, the row says why, and the "Record first payment in RE" button stays for a retry.
+    let first = null;
+    if (reId) {
+      try { first = await recordFirstPayment(id); }
+      catch (e) { first = { ok: false, code: 500, error: 'The first payment could not be recorded.' }; console.error('[GD] first payment step failed:', e && e.message || e); }
+    }
+    return { ok: true, re_gift_id: reId, first_payment: first ? { ok: !!first.ok, error: first.ok ? null : first.error } : null };
   } catch (err) {
     const st = err.response && err.response.status;
     const d = err.response && err.response.data;
@@ -226,7 +233,8 @@ async function recordFirstPayment(id) {
   const release = () => ctx.supabase.from('gd_gifts').update({ re_synced_at: null }).eq('id', gift.id);
   const note = text => ctx.supabase.from('gd_recurring').update({ note: text, updated_at: new Date().toISOString() }).eq('id', id);
   let ids;
-  try { ids = await resolveIds(); } catch (err) { await release(); return { ok: false, code: 502, error: String(err.message || err).slice(0, 300) }; }
+  const again = ' Use the "Record first payment in RE" button to try again.';
+  try { ids = await resolveIds(); } catch (err) { await release(); const m = String(err.message || err).slice(0, 300); await note('First payment not recorded yet: ' + m + again); return { ok: false, code: 502, error: m }; }
   const body = buildFirstPayment(rec, gift, ids, rec.re_gift_id);
   try {
     const r = await ctx.skyRequest({ method: 'post', url: 'https://api.sky.blackbaud.com/gift/v1/gifts', data: body, headers: { 'Content-Type': 'application/json' } });
@@ -239,7 +247,7 @@ async function recordFirstPayment(id) {
     const d = err.response && err.response.data;
     const msg = String((d && (d.message || d.error_name || (Array.isArray(d) && d[0] && d[0].message))) || err.message || 'unknown').slice(0, 300);
     const definite = !!st && st >= 400 && st < 500 && st !== 408;
-    if (definite) { await release(); console.error(`[GD] first payment for monthly gift ${id} refused by RE:`, st, msg); return { ok: false, code: 422, error: msg }; }
+    if (definite) { await release(); await note('First payment not recorded yet: ' + msg + again); console.error(`[GD] first payment for monthly gift ${id} refused by RE:`, st, msg); return { ok: false, code: 422, error: msg }; }
     // Unclear answer: keep the marker (so it is not also imported) and tell staff to look.
     await note(`The answer for recording the first payment could not be read (${st || 'no answer'}). Look in RE for lookup ID ${body.lookup_id} before doing anything else. ${msg}`);
     console.error(`[GD] first payment for monthly gift ${id} not confirmed:`, st || 'no answer', msg);
@@ -289,7 +297,7 @@ module.exports = function mountGivingDaysRecurring(app, { supabase, requireAdmin
     try {
       const r = await createInRE(id, typed || null);
       if (!r.ok) return res.status(r.code || 500).json({ error: r.error });
-      res.json({ ok: true, re_gift_id: r.re_gift_id });
+      res.json({ ok: true, re_gift_id: r.re_gift_id, first_payment: r.first_payment });
     } catch (err) { fail(res, err); }
   });
 

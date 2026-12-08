@@ -813,8 +813,9 @@ $('mo-list').addEventListener('click', async e => {
       if (!/^\d{1,12}$/.test(re)) return toast('Enter the donor\'s Raiser\'s Edge ID first (a number).', true);
       if (!confirm(`Create a recurring gift in Raiser's Edge?\n\n${who}\n${moMoney(r.amount)} every month, starting ${r.start_date}\nRE record ${re}\n\nBlackbaud will then charge the donor's saved card each month. Check the RE ID is the right person first.`)) return;
       b.disabled = true; b.textContent = 'Creating…';
-      await api('POST', '/api/admin/gd/recurring/' + r.id + '/create', { constituent_id: re });
-      toast('Created in Raiser\'s Edge.');
+      const made = await api('POST', '/api/admin/gd/recurring/' + r.id + '/create', { constituent_id: re });
+      if (made && made.first_payment && !made.first_payment.ok) toast('Created in Raiser\'s Edge, but the first payment was not recorded: ' + (made.first_payment.error || 'unknown') + ' Use the button on the row to try again.', true);
+      else toast('Created in Raiser\'s Edge, with the first payment recorded.');
     } else if (b.classList.contains('mo-first')) {
       if (!confirm(`Record the first payment on the recurring gift in Raiser's Edge?\n\n${who}\n${moMoney(r.amount)} taken ${new Date(r.created_at).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}\n\nThis does NOT charge the card again: it only records the payment that was already taken, as the first payment of the recurring gift. It will then no longer go out in the next gift import.`)) return;
       b.disabled = true; b.textContent = 'Recording…';
