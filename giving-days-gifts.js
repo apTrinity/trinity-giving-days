@@ -31,6 +31,7 @@ function fromAffiliations(list) {
 
 // The extra fields of the Trinity Fund page's form (sql/gd-27-trinity-fund-form.sql): address, comment, tribute. All optional; empty ones are left out.
 const CHANNELS = ['trinity-fund-page'];
+const MIN_GIFT = Number(process.env.GD_MIN_GIFT) > 0 ? Number(process.env.GD_MIN_GIFT) : 5;   // smallest online gift; tiny amounts are what card testers try. The pages show the same number (GM_MIN_GIFT).
 function cleanExtras(b) {
   const out = {}, put = (k, v) => { if (v) out[k] = v; };
   put('address', str(b.address, 200)); put('city', str(b.city, 100)); put('state', str(b.state, 60)); put('zip', str(b.zip, 20)); put('country', str(b.country, 80));
@@ -90,7 +91,8 @@ module.exports = function mountGivingDaysGifts(app, { supabase, requireAdmin, sk
     const email = str(b.email, 200).toLowerCase();
     if (!transaction_id) return res.status(400).json({ error: 'transaction_id is required.' });
     if (!TX_RE.test(transaction_id)) return res.status(400).json({ error: 'transaction_id is not valid.' });
-    if (!isFinite(amount) || amount <= 0 || amount > 1000000) return res.status(400).json({ error: 'amount must be between 0 and 1,000,000.' });
+    if (!isFinite(amount) || amount < MIN_GIFT) return res.status(400).json({ error: `The minimum gift is $${MIN_GIFT}.` });
+    if (amount > 1000000) return res.status(400).json({ error: 'amount must be 1,000,000 or less.' });
     if (email && !/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({ error: 'email is not valid.' });
 
     try {

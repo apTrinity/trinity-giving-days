@@ -1072,7 +1072,7 @@ main:focus, #gm-thanks-title:focus { outline: none; }
           <div class="gm-amts" id="gm-amts"></div>
           <div class="gm-lyhint" id="gm-lyhint" hidden></div>
           <div class="gm-levelline" id="gm-levelline"></div>
-          <div class="gm-custom" id="gm-custom" hidden><input class="gm-input" id="gm-custom-amt" type="number" min="1" step="0.01" inputmode="decimal" placeholder="Enter amount" aria-label="Other amount"></div>
+          <div class="gm-custom" id="gm-custom" hidden><input class="gm-input" id="gm-custom-amt" type="number" min="5" step="0.01" inputmode="decimal" placeholder="Enter amount" aria-label="Other amount"></div>
           <div class="gm-fielderr" id="gm-amt-err" hidden></div>
         </div>
         <div data-step="1">
@@ -1838,6 +1838,7 @@ renderHero();   // straight away, so the page never shows placeholder numbers fi
 // Payment mode comes from the server (/api/gd/config) so one setting on Render
 // flips test ↔ live. If that call fails, the form stays in TEST mode.
 const GM_TEST_CONFIG_ID = 'e9126f05-0cc7-4a36-ba68-ac6bffd9f969';
+const GM_MIN_GIFT = 5;   // smallest online gift (the server enforces it too: GD_MIN_GIFT in giving-days-gifts.js)
 const GM_AMOUNTS = [100, 250, 500, 1709, 2500, 5000, 10000];
 // Giving levels, highest first. [name, minimum, label]
 const GM_SOCIETY = [
@@ -2037,7 +2038,7 @@ function amountMsg(inp) {
   const n = parseFloat(raw);
   if (/\.\d{3,}/.test(raw)) return 'Please enter dollars and cents, like 20.24.';
   if (n < 0) return 'The amount can’t be negative.';
-  if (n < 1) return 'The minimum gift is $1.';
+  if (n < GM_MIN_GIFT) return 'The minimum gift is $' + GM_MIN_GIFT + '.';
   if (n > 1000000) return 'For a gift over $1,000,000, please contact the Advancement Office at (212) 932-6860.';
   return '';
 }
@@ -2268,7 +2269,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$gm('gm-o
 $gm('gm-pay').addEventListener('click', () => {
   const first = $gm('gm-first').value.trim(), last = $gm('gm-last').value.trim(), email = $gm('gm-email').value.trim();
   if (STEPS && (!first || !last || !email || emailMsg(email))) { gmSetStep(1); return gmNext(); }   // backstop: step 2 should never be reached without a name and email
-  if (!gm.amount || gm.amount < 1) { (document.querySelector('.gm-amt.on') || document.querySelector('.gm-amt') || {focus() {}}).focus(); return gmError('Please choose or enter a gift amount.'); }
+  if (!gm.amount || gm.amount < GM_MIN_GIFT) { (document.querySelector('.gm-amt.on') || document.querySelector('.gm-amt') || {focus() {}}).focus(); return gmError(gm.amount ? 'The minimum gift is $' + GM_MIN_GIFT + '.' : 'Please choose or enter a gift amount.'); }
   if (gm.amount > 1000000) return gmError('For a gift over $1,000,000, please contact the Advancement Office at (212) 932-6860.');
   if (!first || !last) { (!first ? $gm('gm-first') : $gm('gm-last')).focus(); return gmError('Please enter your first and last name.'); }
   if (!email || emailMsg(email)) { fieldErr('gm-email', 'gm-email-err', email ? emailMsg(email) : 'Please enter your email address.'); $gm('gm-email').hidden = false; $gm('gm-email').focus(); return gmError('Please enter a valid email address.'); }
