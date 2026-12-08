@@ -92,11 +92,17 @@ async function lookupId(kind, name) {
   const key = kind + '|' + name.toLowerCase();
   const c = idCache.get(key);
   if (c && Date.now() - c.at < CACHE_MS) return c.id;
-  const r = await ctx.skyRequest({ method: 'get', url: `https://api.sky.blackbaud.com/fundraising/v1/${kind}?search_text=${encodeURIComponent(name)}&limit=50` });
-  const list = (r.data && r.data.value) || [];
   const want = name.trim().toLowerCase();
-  const hit = list.find(x => String(x.description || '').trim().toLowerCase() === want) || list.find(x => String(x.lookup_id || '').trim().toLowerCase() === want);
-  if (!hit) throw Object.assign(new Error(`Raiser's Edge has no ${kind.replace(/s$/, '')} named "${name}". Check the names in Integration settings.`), { definite: true });
+  const match = list => list.find(x => String(x.description || '').trim().toLowerCase() === want) || list.find(x => String(x.lookup_id || '').trim().toLowerCase() === want);
+  const fetchList = async q => ((await ctx.skyRequest({ method: 'get', url: `https://api.sky.blackbaud.com/fundraising/v1/${kind}?${q}` })).data || {}).value || [];
+  let hit = match(await fetchList(`search_text=${encodeURIComponent(name)}&limit=50`));
+  let all = null;
+  if (!hit) { all = await fetchList('limit=5000'); hit = match(all); }   // the name may be a lookup ID the search does not cover: look through the whole list
+  if (!hit) {
+    const near = (all || []).filter(x => /2026|annual|trinity fund|unrest/i.test(`${x.description} ${x.lookup_id}`)).slice(0, 8)
+      .map(x => `"${x.description}"${x.lookup_id && x.lookup_id !== x.description ? ` (lookup ID ${x.lookup_id})` : ''}`);
+    throw Object.assign(new Error(`Raiser's Edge has no ${kind.replace(/s$/, '')} named "${name}".` + (near.length ? ` Closest: ${near.join('; ')}.` : '') + ' Check the names in Integration settings.'), { definite: true });
+  }
   idCache.set(key, { id: String(hit.id), at: Date.now() });
   return String(hit.id);
 }
@@ -233,6 +239,7 @@ module.exports.autoCreate = autoCreate;
 module.exports.record = record;
 module.exports.createInRE = createInRE;
 module.exports.extractToken = extractToken;
+module.exports.lookupId = lookupId;   // for tests
 module.exports.describeKeys = describeKeys;
 module.exports.nextStartDate = nextStartDate;
 module.exports.buildReGift = buildReGift;
