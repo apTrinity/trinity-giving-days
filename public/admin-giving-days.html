@@ -370,7 +370,7 @@
             <div class="fe-row" style="grid-template-columns:130px 1fr;margin-bottom:0"><span>Monthly gifts</span><input type="text" id="fe-amounts-m" autocomplete="off" aria-label="Preset amounts for monthly gifts"></div>
             <p class="hint" style="margin:4px 0 0 140px" id="fe-m-hint">Leave the monthly box blank to offer the same amounts as one-time gifts. Monthly shows on the form only while it is switched on.</p>
             <div class="fe-note" id="fe-amounts-note" hidden></div>
-            <label class="check" style="margin-top:10px"><input type="checkbox" id="fe-other"> Show the "Other" button, so donors can type their own amount</label>
+            <label class="check" style="margin-top:10px"><input type="checkbox" id="fe-other"> Show the amount box under the buttons, so donors can type their own amount</label>
           </div>
 
           <div class="fe-card">
@@ -899,7 +899,7 @@ window.addEventListener('message', e => {
   $('fe-tl-honor').placeholder = FE.defaults.tribute_honor || ''; $('fe-tl-memory').placeholder = FE.defaults.tribute_memory || '';
   fePush();
 });
-const feSummary = c => { const bits = []; if (c.amounts) bits.push('amounts'); if (c.amounts_monthly) bits.push('monthly amounts'); if (c.other === false) bits.push('no Other button'); if (c.text) bits.push(Object.keys(c.text).length + ' wording'); if (c.show) bits.push(Object.keys(c.show).length + ' hidden'); if (c.address_required) bits.push('address required'); if (c.tribute_types) bits.push('tribute choices'); return bits.length ? bits.join(', ') : 'Built-in form (no settings)'; };
+const feSummary = c => { const bits = []; if (c.amounts) bits.push('amounts'); if (c.amounts_monthly) bits.push('monthly amounts'); if (c.other === false) bits.push('no amount box'); if (c.text) bits.push(Object.keys(c.text).length + ' wording'); if (c.show) bits.push(Object.keys(c.show).length + ' hidden'); if (c.address_required) bits.push('address required'); if (c.tribute_types) bits.push('tribute choices'); return bits.length ? bits.join(', ') : 'Built-in form (no settings)'; };
 function feRenderHistory() {
   const el = $('fe-history');
   if (!FE.history.length) { el.innerHTML = '<div class="empty" style="padding:10px;text-align:left">No earlier versions yet.</div>'; return; }
