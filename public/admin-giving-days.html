@@ -108,8 +108,29 @@
 
     /* Audiences */
     /* One page width for every tab so the menu never jumps; the narrower tabs keep their content at a readable width, left-aligned under the menu. */
-    .panel:not(#panel-audiences):not(#panel-constituents):not(#panel-gifts):not(#panel-form) { max-width: 980px; }
-    body:has(#panel-gifts.active) main { max-width: 2000px; }   /* the Gifts table uses the whole window */
+    .panel:not(#panel-audiences):not(#panel-constituents):not(#panel-gifts):not(#panel-form):not(#panel-pledges) { max-width: 980px; }
+    body:has(#panel-gifts.active) main, body:has(#panel-pledges.active) main { max-width: 2000px; }
+    /* Pledges tab */
+    #pl-tools .chips label { font-size: 13px; padding: 4px 11px; }
+    #pl-tools .chips input { position: absolute; opacity: 0; width: 0; height: 0; }
+    #pl-tools .chips label:has(input:focus-visible) { outline: 2px solid var(--navy); outline-offset: 2px; }
+    .pl-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0 0 12px; }
+    .pl-actions .spacer { flex: 1; }
+    table.gt.pl tbody tr { cursor: default; }
+    table.gt.pl select, table.gt.pl input[type=text] { font-size: 12px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+    table.gt.pl input[type=text] { width: 170px; }
+    table.gt.pl tr.pl-first td { border-top: 2px solid #e4e0d8; }
+    table.gt.pl .num { text-align: right; white-space: nowrap; }
+    .pl-st-sent { background: #e4f3ea; } .pl-st-bulk { background: #e6eaf5; } .pl-st-hold { background: #fbf1d0; } .pl-st-paid { background: #efece6; }
+    .pldlg-body { display: grid; grid-template-columns: 260px 1fr; gap: 0; height: min(640px, calc(100vh - 170px)); }
+    .pldlg-list { border-right: 1px solid var(--line); overflow: auto; }
+    .pldlg-list label { display: flex; gap: 8px; align-items: flex-start; padding: 9px 12px; border-bottom: 1px solid #f0eeec; margin: 0; text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 400; color: var(--ink); cursor: pointer; }
+    .pldlg-list label.on { background: #eef1f9; }
+    .pldlg-list .who { font-weight: 700; color: var(--navy); }
+    .pldlg-view { display: flex; flex-direction: column; min-width: 0; }
+    .pldlg-meta { padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 13px; }
+    .pldlg-view iframe { flex: 1; border: 0; width: 100%; background: #fff; }
+    .pldlg-view textarea { flex: 1; border: 0; border-top: 1px solid var(--line); font-family: ui-monospace, Menlo, monospace; font-size: 12px; padding: 12px; resize: none; }   /* the Gifts table uses the whole window */
     body:has(#panel-form.active) main { max-width: 1320px; }
     /* Form editor */
     .fe-grid { display: grid; grid-template-columns: minmax(0, 1fr) 560px; gap: 22px; align-items: start; }
@@ -213,11 +234,12 @@
     .locked { background: #f4f2ed; border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; font-size: 14px; }
 
     /* Raiser's Edge tab */
-    .re-status { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 12px; margin-bottom: 18px; }
+    .re-status { display: grid; grid-template-columns: repeat(auto-fit, minmax(178px, 1fr)); gap: 12px; margin-bottom: 18px; }
     .tile { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 13px 16px; display: flex; gap: 12px; align-items: flex-start; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
     .tile-name { font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: var(--mute); }
     .tile-word { font-weight: 700; font-size: 15px; color: var(--ink); margin-top: 2px; }
-    .tile-detail { font-size: 12.5px; color: var(--mute); margin-top: 1px; line-height: 1.4; }
+    .tile-detail { font-size: 12.5px; color: var(--mute); margin-top: 1px; line-height: 1.4; overflow-wrap: anywhere; }
+    .tile > div { min-width: 0; }
     .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; margin-top: 4px; background: #b5b0a5; }
     .dot.ok { background: var(--green); box-shadow: 0 0 0 4px #e4f3ea; }
     .dot.warn { background: #d19a00; box-shadow: 0 0 0 4px #fbf1d0; }
@@ -272,6 +294,7 @@
       <button class="tab" data-tab="constituents">Constituents</button>
       <button class="tab" data-tab="gifts">Gifts</button>
       <button class="tab" data-tab="monthly">Monthly</button>
+      <button class="tab" data-tab="pledges">Pledges</button>
       <button class="tab" data-tab="form">Form editor</button>
       <button class="tab" data-tab="re">Integration settings</button>
       <button class="tab" data-tab="settings">Campaign settings</button>
@@ -356,6 +379,29 @@
       <div id="mo-list"></div>
     </section>
 
+    <section class="panel" id="panel-pledges">
+      <div class="head-row">
+        <div><h2>Pledge reminders</h2><p class="hint" id="pl-hint">Open pledges from Raiser's Edge query 15639. Set a status on each pledge, then send. Everyone gets one email covering all of their "Send in Bulk" pledges, and an Action is logged on their RE record. Statuses and notes stay put when you refresh.</p></div>
+        <div><button class="btn small" id="pl-refresh">↻ Refresh from RE</button></div>
+      </div>
+      <div id="pl-status" style="margin-bottom:14px"></div>
+      <div class="gt-tools" id="pl-tools">
+        <div class="chips" id="pl-views" role="radiogroup" aria-label="Which pledges to show"></div>
+        <input type="search" id="pl-search" placeholder="Search name, RE ID, fund, email…" aria-label="Search pledges">
+        <select id="pl-filter-status" aria-label="Filter by status"><option value="">Any status</option></select>
+      </div>
+      <div class="pl-actions">
+        <span class="hint" id="pl-checked">0 checked</span>
+        <select id="pl-bulk-status" aria-label="Status to set on the checked pledges"></select>
+        <button class="btn small ghost" id="pl-bulk-apply">Set status on checked</button>
+        <span class="spacer"></span>
+        <button class="btn small ghost" id="pl-test">Send test to me</button>
+        <button class="btn small ghost" id="pl-oneoff">Log one-off sends in RE</button>
+        <button class="btn small" id="pl-send">Review &amp; send…</button>
+      </div>
+      <div id="pl-list"></div>
+    </section>
+
     <section class="panel" id="panel-form">
       <div class="head-row"><div><h2>Trinity Fund form editor</h2><p class="hint">Change the wording and options of the public gift form (the one on the school's Trinity Fund page). The preview on the right shows your edits as you type. Nothing reaches donors until you click Publish. Anything left blank shows the form's built-in wording.</p></div></div>
       <div id="fe-sql" class="empty" style="padding:14px;text-align:left;margin-bottom:14px" hidden>Run <b>sql/gd-30-form-config.sql</b> in Supabase first. It adds the place these settings are saved. Until then the form shows its built-in wording and you can try edits here, but not publish them.</div>
@@ -421,6 +467,7 @@
         <div class="tile" data-st="mc"><span class="dot idle"></span><div><div class="tile-name">Mailchimp · 4 a.m.</div><div class="tile-word">Checking…</div><div class="tile-detail"></div></div></div>
         <div class="tile" data-st="mode"><span class="dot idle"></span><div><div class="tile-name">Payments</div><div class="tile-word">Checking…</div><div class="tile-detail"></div></div></div>
         <div class="tile" data-st="off"><span class="dot idle"></span><div><div class="tile-name">Offline gifts · every 30 min</div><div class="tile-word">Checking…</div><div class="tile-detail"></div></div></div>
+        <div class="tile" data-st="pl"><span class="dot idle"></span><div><div class="tile-name" id="pl-tile-name">Pledges · hourly weekdays + 2 a.m.</div><div class="tile-word">Checking…</div><div class="tile-detail"></div></div></div>
       </div>
 
       <div class="rc" id="sync-card">
@@ -633,7 +680,20 @@
   </dialog>
 </div>
 
-<dialog id="ddlg" style="width:min(520px, calc(100vw - 24px))">
+<dialog id="pldlg" style="width:min(1100px, calc(100vw - 24px))">
+  <div class="dlg-head"><h2 id="pld-title">Review reminder emails</h2><button id="pldlg-x" aria-label="Close">×</button></div>
+  <div class="pldlg-body">
+    <div class="pldlg-list" id="pld-list"></div>
+    <div class="pldlg-view">
+      <div class="pldlg-meta" id="pld-meta"></div>
+      <iframe id="pld-frame" sandbox title="Email preview"></iframe>
+      <textarea id="pld-html" hidden aria-label="Email HTML"></textarea>
+    </div>
+  </div>
+  <div class="dlg-foot"><button class="btn small ghost" id="pld-edit">Edit this email</button><span class="hint" id="pld-skipped"></span><span class="spacer"></span><button class="btn ghost" id="pld-cancel">Cancel</button><button class="btn" id="pld-go">Send</button></div>
+</dialog>
+
+<dialog id="ddlg"style="width:min(520px, calc(100vw - 24px))">
   <div class="dlg-head"><h2 id="dd-title">Constituent</h2><button id="ddlg-x" aria-label="Close">×</button></div>
   <div class="gf-edit">
     <div class="hint" id="dd-info"></div>
@@ -825,9 +885,10 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + b.dataset.tab));
   if (b.dataset.tab === 'gifts') loadGifts();
   if (b.dataset.tab === 'monthly') loadMonthly();
+  if (b.dataset.tab === 'pledges') loadPledges();
   if (b.dataset.tab === 'form') loadFormEditor();
   if (b.dataset.tab === 'constituents') loadDonors();
-  if (b.dataset.tab === 're') { pollQt(); pollSync(); pollMc(); pollOff(); }
+  if (b.dataset.tab === 're') { pollQt(); pollSync(); pollMc(); pollOff(); plTile(); }
   if (b.dataset.tab === 'challenges') loadChallenges();
   if (b.dataset.tab === 'audiences') queuePreview();
   try { history.replaceState(null, '', '#' + b.dataset.tab); } catch {}   // a browser refresh then stays on this tab
@@ -898,7 +959,7 @@ function fePush() { const f = $('fe-frame'); try { f.contentWindow.postMessage({
 window.addEventListener('message', e => {
   if (e.origin !== location.origin || !e.data || e.data.source !== 'gd-form-page' || e.data.type !== 'defaults') return;
   FE.defaults = e.data.defaults || {};
-  FE_TEXT.forEach(([k]) => { $('fe-t-' + k).placeholder = FE.defaults[k] || ''; });
+  FE_TEXT.forEach(([k]) => { const el = $('fe-t-' + k); if (el) el.placeholder = FE.defaults[k] || ''; });   // the boxes exist only once the Form editor tab has been opened
   $('fe-amounts').placeholder = (FE.defaults.amounts || []).join(', ');
   $('fe-amounts-m').placeholder = 'same as one-time';
   $('fe-m-hint').textContent = FE.defaults.recurring ? 'Leave the monthly box blank to offer the same amounts as one-time gifts. To see monthly amounts in the preview, click Monthly on step 2.' : 'Monthly gifts are switched off on the form right now (GD_RECURRING on Render), so these amounts do not show yet. Leave blank to use the one-time amounts.';
@@ -914,7 +975,7 @@ function feRenderHistory() {
 }
 async function loadFormEditor() {
   if (!$('fe-texts').children.length) {
-    $('fe-texts').innerHTML = FE_TEXT.map(([k, label]) => `<div class="fe-row"><span>${esc(label)}</span><input type="text" id="fe-t-${k}" maxlength="${k === 'thanks_text' ? 400 : k === 'intro_text' ? 300 : 160}" autocomplete="off"></div>`).join('');
+    $('fe-texts').innerHTML = FE_TEXT.map(([k, label]) => `<div class="fe-row"><span>${esc(label)}</span><input type="text" id="fe-t-${k}" placeholder="${esc((FE.defaults || {})[k] || '')}" maxlength="${k === 'thanks_text' ? 400 : k === 'intro_text' ? 300 : 160}" autocomplete="off"></div>`).join('');
     document.querySelectorAll('#panel-form input, #panel-form select').forEach(i => { i.addEventListener('input', feChanged); i.addEventListener('change', feChanged); });
   }
   try {
@@ -941,6 +1002,196 @@ $('fe-history').addEventListener('click', e => { const b = e.target.closest('.fe
 // Preview step buttons
 $('fe-step1').onclick = () => { $('fe-step1').classList.remove('ghost'); $('fe-step2').classList.add('ghost'); $('fe-frame').contentWindow.postMessage({ source: 'gd-form-editor', type: 'step', step: 1 }, location.origin); };
 $('fe-step2').onclick = () => { $('fe-step2').classList.remove('ghost'); $('fe-step1').classList.add('ghost'); $('fe-frame').contentWindow.postMessage({ source: 'gd-form-editor', type: 'step', step: 2 }, location.origin); };
+
+// ── Pledge reminders ──
+const PL = { items: [], statuses: [], fy: null, view: 'review', checked: new Set(), emails: [], mode: 'bulk', cur: 0, poll: null };
+const PL_VIEWS = [['review', 'To review'], ['multi', 'Multi-pledge'], ['nodue', 'Nothing due this FY'], ['paid', 'Paid / closed'], ['all', 'All']];
+const plMoney = n => n == null ? '' : '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const plDate = d => d ? new Date(d.length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+const plStClass = s => ({ 'Sent': 'pl-st-sent', 'Sent One Off': 'pl-st-sent', 'Send in Bulk': 'pl-st-bulk', 'Send Test': 'pl-st-bulk', 'Hold': 'pl-st-hold', 'Paid': 'pl-st-paid' }[s] || '');
+// Which view a pledge belongs to. "Open" = still in the query, something due this fiscal year, not marked Paid.
+function plViewOf(p, openCount) {
+  if (p.status === 'Paid' || !p.in_query) return 'paid';
+  if (!(Number(p.due_fy) > 0)) return 'nodue';
+  return openCount[p.constituent_system_id] > 1 ? 'multi' : 'review';
+}
+async function loadPledges() {
+  try {
+    const j = await api('GET', '/api/admin/gd/pledges');
+    Object.assign(PL, { items: j.items || [], statuses: j.statuses || [], fy: j.fy, needsSql: !!j.needs_sql, emailOn: j.email_on, from: j.from, queryId: j.query_id, schedule: j.schedule, lastAuto: j.last_auto });
+    plStatusBox(j.refresh, j.sending);
+    if (!$('pl-bulk-status').options.length) {
+      $('pl-bulk-status').innerHTML = PL.statuses.map(s => `<option>${esc(s)}</option>`).join('');
+      $('pl-filter-status').innerHTML += PL.statuses.map(s => `<option>${esc(s)}</option>`).join('');
+    }
+    renderPledges();
+    if ((j.refresh && j.refresh.state === 'running') || (j.sending && j.sending.state === 'running')) plWatch();
+  } catch (e) { $('pl-list').innerHTML = `<div class="empty">Could not load pledges: ${esc(e.message)}</div>`; }
+}
+const PL_SCHED_TEXT = m => m === 'off' ? 'Automatic refresh is <b>off</b> (GD_PLEDGE_SCHEDULE on Render).' : m === 'nightly' ? 'Refreshes automatically every night at 2 a.m.' : 'Refreshes automatically every hour 8 a.m.–6 p.m. on weekdays, and every night at 2 a.m. Emails are never sent automatically.';
+// The start of the most recent automatic refresh that should have run by now (with 20 minutes' grace), or null.
+function plExpected(mode) {
+  const now = Date.now();
+  for (let k = 0; k < 72; k++) {
+    const t = new Date(now - k * 3600e3), et = new Date(t.toLocaleString('en-US', { timeZone: 'America/New_York' }));
+    const h = et.getHours(), d = et.getDay();
+    if (!(h === 2 || (mode === 'hourly' && d >= 1 && d <= 5 && h >= 8 && h <= 18))) continue;
+    const start = t.getTime() - (et.getMinutes() * 60e3 + et.getSeconds() * 1e3);
+    if (now - start < 20 * 60e3) continue;
+    return start;
+  }
+  return null;
+}
+// Integration settings tile for the automatic pledge refresh.
+async function plTile() {
+  try {
+    const s = await api('GET', '/api/admin/gd/pledges/status'), mode = s.schedule;
+    $('pl-tile-name').textContent = mode === 'off' ? 'Pledges · automatic off' : mode === 'nightly' ? 'Pledges · 2 a.m.' : 'Pledges · hourly weekdays + 2 a.m.';
+    const r = s.refresh || {};
+    if (r.state === 'running') return setStatus('pl', 'run', 'Refreshing…', '');
+    if (r.state === 'error') return /gd-33/.test(r.error || '') ? setStatus('pl', 'warn', 'Not set up', 'Run sql/gd-33-pledge-reminders.sql') : setStatus('pl', 'bad', 'Failed', trunc(r.error, 90));
+    if (mode === 'off') return setStatus('pl', 'warn', 'Automatic off', s.last_refreshed ? 'Last refresh ' + agoText(s.last_refreshed) : 'GD_PLEDGE_SCHEDULE is off');
+    if (!s.last_refreshed) return setStatus('pl', 'warn', 'No refresh yet', 'Waiting for the first run');
+    const exp = plExpected(mode);
+    if (exp && new Date(s.last_refreshed).getTime() < exp - 60e3) return setStatus('pl', 'warn', 'Overdue', 'Last refresh ' + agoText(s.last_refreshed));
+    setStatus('pl', 'ok', 'Up to date', 'Refreshed ' + agoText(s.last_refreshed));
+  } catch (e) { setStatus('pl', 'warn', 'Unknown', trunc(e.message, 60)); }
+}
+function plStatusBox(refresh, sending) {
+  const bits = [];
+  if (PL.needsSql) bits.push('<div class="empty" style="padding:14px;text-align:left">Run <b>sql/gd-33-pledge-reminders.sql</b> in Supabase first. It adds the tables pledges and sent reminders are kept in.</div>');
+  const r = refresh || {}, s = sending || {};
+  let line = `Fiscal year <b>${esc(PL.fy ? PL.fy.label : '')}</b> · query ${esc(PL.queryId || '')} · emails from <b>${esc(PL.from || '')}</b>`;
+  if (!PL.emailOn) line += ' · <span class="pill bad">Email off</span> RESEND_API_KEY is not set';
+  if (r.state === 'running') line += ' · <span class="pill run">Refreshing…</span>';
+  else if (r.state === 'done') line += ` · last refresh ${esc(plDate(r.finished))} ${esc(new Date(r.finished).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }))}: ${r.pledges} pledges, ${r.added} new, ${r.paid} marked paid${r.reopened ? ', ' + r.reopened + ' reopened' : ''}`;
+  else if (r.state === 'error') line += ` · <span class="pill bad">Refresh failed</span> ${esc(r.error)}`;
+  line += '<br>' + PL_SCHED_TEXT(PL.schedule) + (PL.lastAuto ? ` Last automatic refresh ${esc(agoText(PL.lastAuto.at))}${PL.lastAuto.ok ? '.' : ': <b style="color:var(--red)">failed</b>.'}` : '');
+  if (s.state === 'running') line += ` · <span class="pill run">Sending ${s.sent + s.failed} of ${s.total}…</span>`;
+  else if (s.state === 'done') line += ` · last send: ${s.sent} sent${s.failed ? ', <b style="color:var(--red)">' + s.failed + ' failed</b>' : ''}${s.actions_failed ? ', <b style="color:var(--red)">' + s.actions_failed + ' RE Actions not logged</b>' : ''}${s.mode === 'test' ? ' (test)' : ''}`;
+  bits.push(`<div class="empty" style="padding:12px 16px;text-align:left">${line}${s.errors && s.errors.length ? '<div class="hint" style="margin-top:6px;color:var(--red)">' + s.errors.slice(0, 5).map(esc).join('<br>') + '</div>' : ''}</div>`);
+  $('pl-status').innerHTML = bits.join('');
+}
+function plWatch() {
+  clearInterval(PL.poll);
+  PL.poll = setInterval(async () => {
+    try {
+      const st = await api('GET', '/api/admin/gd/pledges/status');
+      plStatusBox(st.refresh, st.sending);
+      if (st.refresh.state !== 'running' && st.sending.state !== 'running') {
+        clearInterval(PL.poll); PL.poll = null; await loadPledges();
+        if (st.sending.state === 'done' && st.sending.finished && Date.now() - new Date(st.sending.finished) < 15000) toast(`Sent ${st.sending.sent} email${st.sending.sent === 1 ? '' : 's'}${st.sending.failed ? ', ' + st.sending.failed + ' failed' : ''}.`, !!st.sending.failed);
+      }
+    } catch (e) { clearInterval(PL.poll); PL.poll = null; }
+  }, 2500);
+}
+function renderPledges() {
+  const openCount = {};
+  for (const p of PL.items) if (p.in_query && p.status !== 'Paid' && Number(p.due_fy) > 0) openCount[p.constituent_system_id] = (openCount[p.constituent_system_id] || 0) + 1;
+  const counts = {}; for (const p of PL.items) { const v = plViewOf(p, openCount); counts[v] = (counts[v] || 0) + 1; } counts.all = PL.items.length;
+  $('pl-views').innerHTML = PL_VIEWS.map(([k, l]) => `<label><input type="radio" name="pl-view" value="${k}"${PL.view === k ? ' checked' : ''}> ${l} <span class="hint">${counts[k] || 0}</span></label>`).join('');
+  $('pl-test').textContent = `Send test to me (${new Set(PL.items.filter(p => p.status === 'Send Test' && p.in_query).map(p => p.constituent_system_id)).size})`;
+  $('pl-send').textContent = `Review & send… (${new Set(PL.items.filter(p => p.status === 'Send in Bulk' && p.in_query).map(p => p.constituent_system_id)).size} people)`;
+  $('pl-oneoff').textContent = `Log one-off sends in RE (${PL.items.filter(p => p.status === 'Sent One Off' && p.in_query && !p.sent_at).length})`;
+  const q = $('pl-search').value.trim().toLowerCase(), fs = $('pl-filter-status').value;
+  let rows = PL.items.filter(p => (PL.view === 'all' || plViewOf(p, openCount) === PL.view) && (!fs || p.status === fs) &&
+    (!q || [p.name, p.constituent_id, p.gift_id, p.fund, p.email1, p.email2, p.addressee].some(v => String(v || '').toLowerCase().includes(q))));
+  rows.sort((a, b) => String(a.name).localeCompare(String(b.name)) || String(a.constituent_system_id).localeCompare(String(b.constituent_system_id)) || String(a.gift_id).localeCompare(String(b.gift_id)));
+  $('pl-checked').textContent = PL.checked.size + ' checked';
+  if (!PL.items.length) { $('pl-list').innerHTML = `<div class="empty">${PL.needsSql ? 'Run the SQL file above first.' : 'No pledges yet. Click <b>Refresh from RE</b> to pull them from query ' + esc(PL.queryId || '') + '.'}</div>`; return; }
+  if (!rows.length) { $('pl-list').innerHTML = '<div class="empty">Nothing in this view.</div>'; return; }
+  const all = rows.every(p => PL.checked.has(p.gift_id));
+  let prev = null;
+  $('pl-list').innerHTML = `<div class="gt-wrap"><div class="gt-count">${rows.length} pledge${rows.length === 1 ? '' : 's'}, ${new Set(rows.map(p => p.constituent_system_id)).size} people · due this FY ${plMoney(rows.reduce((s, p) => s + Number(p.due_fy || 0), 0))}</div>
+    <table class="gt pl"><thead><tr><th><input type="checkbox" id="pl-all" aria-label="Check all shown"${all ? ' checked' : ''}></th><th>Donor</th><th>Fund</th><th class="num">Pledge</th><th class="num">Due this FY</th><th>Next installment</th><th>Status</th><th>Notes</th><th>Sent</th></tr></thead><tbody>` +
+    rows.map(p => {
+      const firstOfPerson = p.constituent_system_id !== prev; prev = p.constituent_system_id;
+      const email = p.email1 ? esc(p.email1) + (p.email2 ? ' · cc ' + esc(p.email2) : '') : '<span style="color:var(--red)">No Email 1</span>';
+      return `<tr class="${firstOfPerson ? 'pl-first' : ''}${!p.in_query ? ' gt-dim' : ''}" data-id="${esc(p.gift_id)}">
+        <td><input type="checkbox" class="pl-ck" data-id="${esc(p.gift_id)}"${PL.checked.has(p.gift_id) ? ' checked' : ''} aria-label="Check pledge ${esc(p.gift_id)}"></td>
+        <td>${firstOfPerson ? `<div class="nm">${esc(p.name)}</div><div class="sub">${esc(p.primary_code || '')} · RE ${esc(p.constituent_id || '')} · Dear ${esc(p.salutation || '')}</div><div class="sub">${email}</div>` : '<div class="sub">same donor</div>'}</td>
+        <td>${esc(p.fund || p.campaign || '')}<div class="sub">Gift ${esc(p.gift_id)}${p.appeal ? ' · ' + esc(p.appeal) : ''}${p.fundraiser ? ' · ' + esc(p.fundraiser) : ''}</div></td>
+        <td class="num"><div class="amt">${plMoney(p.amount)}</div><div class="sub">balance ${plMoney(p.balance)} · ${esc(p.frequency || '')}</div></td>
+        <td class="num"><div class="amt">${plMoney(p.due_fy)}</div></td>
+        <td class="dt">${p.next_due_date ? esc(plDate(p.next_due_date)) + '<div class="sub">' + plMoney(p.next_due_amount) + '</div>' : ''}</td>
+        <td><select class="pl-st ${plStClass(p.status)}" data-id="${esc(p.gift_id)}" aria-label="Status">${PL.statuses.map(s => `<option${s === p.status ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select>${p.paid_auto ? '<div class="sub">marked by refresh</div>' : ''}</td>
+        <td><input type="text" class="pl-note" data-id="${esc(p.gift_id)}" value="${esc(p.notes || '')}" maxlength="2000" aria-label="Notes"></td>
+        <td class="dt">${p.sent_at ? esc(plDate(p.sent_at)) + '<div class="sub">' + esc(String(p.sent_by || '').split('@')[0]) + (p.action_logged_at ? ' · RE ✓' : ' · <span style="color:var(--red)">not in RE</span>') + '</div>' : ''}</td></tr>`;
+    }).join('') + '</tbody></table></div>';
+}
+$('pl-views').addEventListener('change', e => { if (e.target.name === 'pl-view') { PL.view = e.target.value; renderPledges(); } });
+$('pl-search').addEventListener('input', () => renderPledges());
+$('pl-filter-status').addEventListener('change', () => renderPledges());
+$('pl-list').addEventListener('change', async e => {
+  const t = e.target;
+  if (t.id === 'pl-all') { document.querySelectorAll('.pl-ck').forEach(c => { c.checked = t.checked; t.checked ? PL.checked.add(c.dataset.id) : PL.checked.delete(c.dataset.id); }); $('pl-checked').textContent = PL.checked.size + ' checked'; return; }
+  if (t.classList.contains('pl-ck')) { t.checked ? PL.checked.add(t.dataset.id) : PL.checked.delete(t.dataset.id); $('pl-checked').textContent = PL.checked.size + ' checked'; return; }
+  const p = PL.items.find(x => x.gift_id === t.dataset.id); if (!p) return;
+  try {
+    if (t.classList.contains('pl-st')) { await api('PUT', '/api/admin/gd/pledges', { gift_ids: [p.gift_id], status: t.value }); p.status = t.value; p.paid_auto = false; renderPledges(); }
+    else if (t.classList.contains('pl-note')) { await api('PUT', '/api/admin/gd/pledges', { gift_ids: [p.gift_id], notes: t.value }); p.notes = t.value; toast('Note saved.'); }
+  } catch (err) { toast(err.message, true); loadPledges(); }
+});
+$('pl-bulk-apply').onclick = async () => {
+  const ids = [...PL.checked], s = $('pl-bulk-status').value;
+  if (!ids.length) return toast('Check some pledges first.', true);
+  if (ids.length > 25 && !confirm(`Set ${ids.length} pledges to "${s}"?`)) return;
+  try { await api('PUT', '/api/admin/gd/pledges', { gift_ids: ids, status: s }); PL.checked.clear(); toast(`${ids.length} pledge${ids.length === 1 ? '' : 's'} set to "${s}".`); loadPledges(); } catch (err) { toast(err.message, true); }
+};
+$('pl-refresh').onclick = async () => {
+  try { await api('POST', '/api/admin/gd/pledges/refresh'); toast('Refreshing from Raiser\'s Edge (about 15 seconds)…'); plStatusBox({ state: 'running' }, {}); plWatch(); } catch (err) { toast(err.message, true); }
+};
+$('pl-oneoff').onclick = async () => {
+  const n = PL.items.filter(p => p.status === 'Sent One Off' && p.in_query && !p.sent_at).length;
+  if (!n) return toast('No "Sent One Off" pledges are waiting to be logged.', true);
+  if (!confirm(`Log a "Pledge Reminder" Action in Raiser's Edge for the ${n} "Sent One Off" pledge${n === 1 ? '' : 's'}? No email is sent (you sent those yourself).`)) return;
+  try { const r = await api('POST', '/api/admin/gd/pledges/log-one-off'); toast(`Logged in RE for ${r.logged} ${r.logged === 1 ? 'person' : 'people'}${r.failed ? ', ' + r.failed + ' failed: ' + r.errors.join('; ') : ''}.`, !!r.failed); loadPledges(); } catch (err) { toast(err.message, true); }
+};
+async function plOpen(mode) {
+  try {
+    const j = await api('POST', '/api/admin/gd/pledges/preview', { mode });
+    if (!j.emails.length) return toast(j.skipped.length ? `Nobody to email: ${j.skipped.length} ${j.skipped.length === 1 ? 'person has' : 'people have'} no Email 1 in RE.` : `No pledges have the status "${mode === 'test' ? 'Send Test' : 'Send in Bulk'}".`, true);
+    PL.mode = mode; PL.emails = j.emails.map(e => ({ ...e, include: true, edited: false })); PL.cur = 0;
+    $('pld-title').textContent = mode === 'test' ? 'Test emails (sent only to you)' : 'Review reminder emails';
+    $('pld-skipped').textContent = j.skipped.length ? `Not included, no Email 1: ${j.skipped.map(s => s.name).join(', ')}` : '';
+    plDlgRender(); $('pldlg').showModal();
+  } catch (err) { toast(err.message, true); }
+}
+function plDlgRender() {
+  $('pld-list').innerHTML = PL.emails.map((e, i) => `<label class="${i === PL.cur ? 'on' : ''}" data-i="${i}"><input type="checkbox" class="pld-inc" data-i="${i}"${e.include ? ' checked' : ''} aria-label="Include ${esc(e.name)}"><span><span class="who">${esc(e.name)}</span>${e.edited ? ' <span class="pill warn">edited</span>' : ''}<br><span class="hint">${e.summary.length} pledge${e.summary.length === 1 ? '' : 's'} · ${plMoney(e.total_due)}</span></span></label>`).join('');
+  const e = PL.emails[PL.cur];
+  $('pld-meta').innerHTML = `<b>To:</b> ${esc(e.to)}${e.cc ? ' · <b>Cc:</b> ' + esc(e.cc) : ''}${PL.mode === 'test' ? ` <span class="hint">(the real email goes to ${esc(e.real_to)}${e.real_cc ? ', cc ' + esc(e.real_cc) : ''})</span>` : ''}<br><b>Subject:</b> ${esc(e.subject)} · <b>From:</b> ${esc(PL.from || '')}<div class="hint">${e.summary.map(s => esc(s.fund) + ' — ' + plMoney(s.due_fy)).join(' · ')}</div>`;
+  $('pld-frame').srcdoc = e.html;
+  $('pld-html').value = e.html;
+  const n = PL.emails.filter(x => x.include).length;
+  $('pld-go').textContent = PL.mode === 'test' ? `Send ${n} test${n === 1 ? '' : 's'} to me` : `Send ${n} email${n === 1 ? '' : 's'}`;
+  $('pld-go').disabled = !n;
+}
+$('pld-list').addEventListener('click', e => {
+  const inc = e.target.closest('.pld-inc');
+  if (inc) { PL.emails[+inc.dataset.i].include = inc.checked; plDlgRender(); return; }
+  const l = e.target.closest('label[data-i]'); if (!l) return;
+  e.preventDefault(); PL.cur = +l.dataset.i; plDlgRender();
+});
+$('pld-edit').onclick = () => { const t = $('pld-html'); t.hidden = !t.hidden; $('pld-edit').textContent = t.hidden ? 'Edit this email' : 'Done editing'; };
+$('pld-html').addEventListener('input', () => {
+  const e = PL.emails[PL.cur]; e.html = $('pld-html').value; $('pld-frame').srcdoc = e.html;
+  if (!e.edited) { e.edited = true; const w = document.querySelector('#pld-list label[data-i="' + PL.cur + '"] .who'); if (w) w.insertAdjacentHTML('afterend', ' <span class="pill warn">edited</span>'); }
+});
+const plClose = () => { $('pldlg').close(); $('pld-html').hidden = true; $('pld-edit').textContent = 'Edit this email'; };
+$('pldlg-x').onclick = plClose; $('pld-cancel').onclick = plClose;
+$('pld-go').onclick = async () => {
+  const chosen = PL.emails.filter(e => e.include);
+  const msg = PL.mode === 'test' ? `Send ${chosen.length} test email${chosen.length === 1 ? '' : 's'} to yourself? Nothing is logged in RE and no status changes.`
+    : `Send ${chosen.length} pledge reminder email${chosen.length === 1 ? '' : 's'} now?\n\nEach goes to the donor's Email 1 (Email 2 copied), their pledges are marked Sent, and a "Pledge Reminder" Action is logged in Raiser's Edge.`;
+  if (!confirm(msg)) return;
+  try {
+    const r = await api('POST', '/api/admin/gd/pledges/send', { mode: PL.mode, emails: chosen.map(e => ({ constituent_system_id: e.constituent_system_id, gift_ids: e.gift_ids, html: e.html })) });
+    plClose(); toast(`Sending ${r.total} email${r.total === 1 ? '' : 's'}…`); plStatusBox({}, { state: 'running', sent: 0, failed: 0, total: r.total }); plWatch();
+  } catch (err) { toast(err.message, true); }
+};
+$('pl-send').onclick = () => plOpen('bulk');
+$('pl-test').onclick = () => plOpen('test');
 
 // ── Monthly gifts (recurring) ──
 const MO_STATUS = { needs_review: ['Needs RE ID', 'warn'], ready: ['Ready to create', 'ok'], creating: ['Creating…', 'run'], created: ['Created in RE', 'ok'], check_in_re: ['Check RE first', 'bad'],
