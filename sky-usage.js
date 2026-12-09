@@ -142,11 +142,21 @@ function mount(app, { supabase: sb, requireAdmin, backgroundAllowed }) {
   // Up to 15 seconds of rows still in memory are lost when a deploy replaces this copy; that is fine for a usage log.
 
   app.get('/api/admin/sky-usage', requireAdmin, async (req, res) => {
-    const days = Math.max(1, Math.min(366, parseInt(req.query.days, 10) || 30));
+    // ?hours=N gives an hourly chart over the last N hours (the tables then cover the same whole days); otherwise ?days=N, daily.
+    const hours = req.query.hours ? Math.max(1, Math.min(336, parseInt(req.query.hours, 10) || 24)) : null;
+    const days = hours ? Math.ceil(hours / 24) : Math.max(1, Math.min(366, parseInt(req.query.days, 10) || 30));
     await flush().catch(() => {});   // include the calls still waiting in memory
-    const { data, error } = await supabase.rpc('sky_usage_summary', { p_days: days });
-    if (error) return res.status(500).json({ error: /sky_usage_summary|sky_call_log/.test(error.message || '') ? 'The call log has not been set up yet: run sql/gd-31-sky-call-log.sql in Supabase.' : error.message });
-    res.json({ ...data, days, logging: !disabled, queued: queue.length, instance: INSTANCE });
+    const [sum, hourly] = await Promise.all([
+      supabase.rpc('sky_usage_summary', { p_days: days }),
+      hours ? supabase.rpc('sky_usage_hourly', { p_hours: hours }) : Promise.resolve({ data: null, error: null }),
+    ]);
+    const error = sum.error || hourly.error;
+    if (error) {
+      const msg = error.message || '';
+      return res.status(500).json({ error: /sky_usage_hourly/.test(msg) ? 'The hourly view has not been set up yet: run sql/gd-32-sky-usage-hourly.sql in Supabase.'
+        : /sky_usage_summary|sky_call_log/.test(msg) ? 'The call log has not been set up yet: run sql/gd-31-sky-call-log.sql in Supabase.' : msg });
+    }
+    res.json({ ...sum.data, days, hours, hourly: hourly.data, logging: !disabled, queued: queue.length, instance: INSTANCE });
   });
 }
 

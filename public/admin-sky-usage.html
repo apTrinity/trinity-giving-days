@@ -68,7 +68,7 @@
 <main id="app" style="display:none">
   <div id="notice"></div>
   <div class="bar">
-    <div><select id="days"><option value="1">Today</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select>
+    <div><select id="days"><optgroup label="Hourly"><option value="h24">Last 24 hours</option><option value="h72">Last 3 days</option><option value="h168">Last 7 days</option></optgroup><optgroup label="Daily"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></optgroup></select>
       <button id="refresh">Refresh</button></div>
     <div class="muted" id="updated"></div>
   </div>
@@ -81,8 +81,8 @@
   </div>
 
   <section>
-    <h2>Daily calls by source</h2>
-    <div class="sub">Each bar is one day (New York time), split by the job or page that made the calls. Hover a bar for the breakdown.</div>
+    <h2 id="charth">Daily calls by source</h2>
+    <div class="sub" id="chartsub">Each bar is one day (New York time), split by the job or page that made the calls. Hover a bar for the breakdown.</div>
     <div class="legend" id="legend"></div>
     <div class="chart" id="chart"></div>
     <div class="xlab" id="xlab"></div>
@@ -149,10 +149,11 @@ function start(session) {
 }
 
 async function load() {
-  const days = $('days').value;
+  const v = $('days').value;
+  const qs = v[0] === 'h' ? 'hours=' + v.slice(1) : 'days=' + v;
   let d;
   try {
-    const r = await fetch('/api/admin/sky-usage?days=' + days, { headers: { Authorization: 'Bearer ' + token } });
+    const r = await fetch('/api/admin/sky-usage?' + qs, { headers: { Authorization: 'Bearer ' + token } });
     d = await r.json();
     if (r.status === 401) { $('app').style.display = 'none'; $('login').style.display = 'block'; return; }
     if (!r.ok) throw new Error(d.error || r.statusText);
@@ -166,12 +167,12 @@ function render(d) {
   $('notice').innerHTML = d.logging ? '' : '<div class="notice">Logging is off on this server (the table was not found or SKY_USAGE_LOG=off). Run sql/gd-31-sky-call-log.sql in Supabase and restart.</div>';
   $('k15').textContent = fmt(t.last_15_min);
   $('ktoday').textContent = fmt(t.today);
-  $('kwinl').textContent = winLabel;
+  $('kwinl').textContent = d.hours ? 'Last ' + (d.days > 1 ? d.days + ' days' : '24 hours') : winLabel;
   $('kwin').textContent = fmt(t.window);
   $('kerr').textContent = t.errors ? fmt(t.errors) + ' failed or blocked' : 'no errors';
   $('kpct').textContent = Math.round((t.last_24h || 0) / 250) + '%';
   $('updated').textContent = 'Updated ' + new Date(d.generated_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' }) + ' · server: ' + (d.instance || '');
-  $('srcsub').textContent = winLabel + '. A "web:" source is a page or form request; a "job:" source is a timer on the server.';
+  $('srcsub').textContent = (d.hours ? 'Last ' + d.days + (d.days > 1 ? ' days' : ' day') : winLabel) + '. A "web:" source is a page or form request; a "job:" source is a timer on the server.';
 
   // Sources, biggest first; the top 7 get colors, the rest share gray.
   const sources = d.sources || [];
@@ -182,21 +183,29 @@ function render(d) {
   if (sources.length > 7) legendItems.push(['Other sources', OTHER]);
   $('legend').innerHTML = legendItems.map(([n, c]) => '<span><i class="sw" style="background:' + c + '"></i>' + esc(n) + '</span>').join('');
 
-  // Chart: one column per day, including days with no calls.
+  // Chart: one column per day (or per hour), including ones with no calls. Keys are New York time.
+  const hourly = !!d.hours;
+  $('charth').textContent = hourly ? 'Hourly calls by source' : 'Daily calls by source';
+  $('chartsub').textContent = 'Each bar is one ' + (hourly ? 'hour' : 'day') + ' (New York time), split by the job or page that made the calls. Hover a bar for the breakdown.';
   const byDay = {};
-  for (const r of d.daily || []) (byDay[r.day] = byDay[r.day] || []).push(r);
+  for (const r of (hourly ? d.hourly : d.daily) || []) { const k = hourly ? r.hour : r.day; (byDay[k] = byDay[k] || []).push(r); }
   const dayList = [];
-  const n = Math.max(1, d.days || 30);
-  for (let i = n - 1; i >= 0; i--) dayList.push(new Date(Date.now() - i * 86400000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }));
+  const nyHour = t => new Date(t).toLocaleString('sv-SE', { timeZone: 'America/New_York', hour12: false }).slice(0, 13);   // "2026-12-09 08"
+  if (hourly) for (let i = d.hours - 1; i >= 0; i--) dayList.push(nyHour(Date.now() - i * 3600000));
+  else for (let i = Math.max(1, d.days || 30) - 1; i >= 0; i--) dayList.push(new Date(Date.now() - i * 86400000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }));
+  const hourText = k => { const h = Number(k.slice(11, 13)); return (h % 12 || 12) + (h < 12 ? ' a.m.' : ' p.m.'); };
+  const dayText = k => Number(k.slice(5, 7)) + '/' + Number(k.slice(8, 10));
+  const tipTitle = k => hourly ? dayText(k) + ' ' + hourText(k) : k;
   const max = Math.max(1, ...dayList.map(k => (byDay[k] || []).reduce((a, r) => a + r.calls, 0)));
-  const step = Math.ceil(dayList.length / 8);
+  const step = hourly ? (dayList.length <= 24 ? 3 : dayList.length <= 72 ? 6 : 24) : Math.ceil(dayList.length / 8);
   $('chart').innerHTML = '<span class="ymax">' + fmt(max) + '</span>' + dayList.map(k => {
     const rows = (byDay[k] || []).sort((a, b) => sources.findIndex(s => s.source === a.source) - sources.findIndex(s => s.source === b.source));
     const sum = rows.reduce((a, r) => a + r.calls, 0);
-    const tip = '<b>' + k + ' — ' + fmt(sum) + ' calls</b><br>' + rows.slice().sort((a, b) => b.calls - a.calls).map(r => esc(r.source) + ': ' + fmt(r.calls)).join('<br>');
+    const tip = '<b>' + tipTitle(k) + ' — ' + fmt(sum) + ' calls</b><br>' + rows.slice().sort((a, b) => b.calls - a.calls).map(r => esc(r.source) + ': ' + fmt(r.calls)).join('<br>');
     return '<div class="col" data-tip="' + esc(tip) + '">' + rows.map(r => '<div style="height:' + (r.calls / max * 100) + '%;background:' + (colorOf[r.source] || OTHER) + '"></div>').join('') + '</div>';
   }).join('');
-  $('xlab').innerHTML = dayList.map((k, i) => '<span>' + (i % step === 0 || i === dayList.length - 1 ? Number(k.slice(5, 7)) + '/' + Number(k.slice(8)) : '') + '</span>').join('');
+  const xText = k => !hourly ? dayText(k) : k.slice(11) === '00' || step >= 24 ? dayText(k) : hourText(k).replace('.m.', 'm').replace(' ', '').replace('.', '');
+  $('xlab').innerHTML = dayList.map((k, i) => '<span>' + ((hourly ? Number(k.slice(11, 13)) % step === 0 : i % step === 0 || i === dayList.length - 1) ? xText(k) : '') + '</span>').join('');
 
   $('recent').innerHTML = (d.recent || []).length ? d.recent.map(r => '<tr><td><i class="sw" style="background:' + (colorOf[r.source] || OTHER) + '"></i> ' + esc(r.source) + '</td><td class="n">' + fmt(r.calls) + '</td><td class="n' + (r.errors ? ' err' : '') + '">' + fmt(r.errors) + '</td><td class="n muted">' + ago(r.last_at) + '</td></tr>').join('')
     : '<tr><td colspan="4" class="muted">No SKY calls in the last 15 minutes.</td></tr>';
