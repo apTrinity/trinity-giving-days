@@ -214,7 +214,7 @@ module.exports = function mountGivingDaysDonors(app, { supabase, loadCampaign, a
   // Same step flow, lookup and gift route as the Giving Days page, but no campaign: it works whatever the campaign dates, the teaser or the ended page.
   // ?t=<code> (a personal link) and ?src=<tag> pass through, so the school's embed can carry them; ?p= is the demo visitor, as on /preview.
   const givePageFile = path.join(__dirname, 'public', 'give.html');
-  app.get('/give', async (req, res) => {
+  const giveHandler = (extraFile) => async (req, res) => {
     let html = fs.readFileSync(givePageFile, 'utf8');
     const data = {};
     let auds = [];
@@ -247,8 +247,16 @@ module.exports = function mountGivingDaysDonors(app, { supabase, loadCampaign, a
       }
     }
     html = html.replace('<!--GD_DATA-->', `<script>window.__GD = ${safeJson(data)};</script>`);
+    if (extraFile) {   // a demo variant (see below): extra markup and script added to the end of the page, and kept out of search engines
+      html = html.replace('</body>', () => fs.readFileSync(extraFile, 'utf8') + '</body>');
+      res.set('X-Robots-Tag', 'noindex, nofollow');
+    }
     send(res, html);
-  });
+  };
+  app.get('/give', giveHandler());
+  // Demo of a "How would you like to give?" choice (card, check, stock, wire or DAF, pledge) on top of the gift form, to show colleagues.
+  // Not linked from anywhere and no payment can start from it; nothing it collects is saved. Remove this line and prototypes/give-ways.html to retire it.
+  app.get('/give-ways-demo', giveHandler(path.join(__dirname, 'prototypes', 'give-ways.html')));
 
   // Old shared address: send it to /preview, keeping a personal-link code if there is one.
   app.get('/preview-v2', (req, res) => {

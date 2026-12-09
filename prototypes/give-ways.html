@@ -1,0 +1,125 @@
+<style>
+.gmx-methods { margin: 0 0 18px; }
+.gmx-grid { display: flex; border-bottom: 1.5px solid var(--border, #ddd); gap: 0; }
+.gmx-m { flex: 1 1 auto; background: none; border: none; border-bottom: 3px solid transparent; margin-bottom: -1.5px; color: var(--ink-mid, #444); font: inherit; font-size: 14.5px; font-weight: 600; padding: 9px 4px 10px; cursor: pointer; text-align: center; white-space: nowrap; }
+.gmx-m small { display: none; }
+.gmx-m:hover { color: #0048b2; }
+.gmx-m.on { color: #0048b2; font-weight: 800; border-bottom-color: #0048b2; }
+.gmx-m:focus-visible { outline: 3px solid rgba(0,72,178,.35); outline-offset: -2px; }
+.gmx-sec { display: none; margin: 0 0 16px; }
+.gmx-sec.show { display: block; }
+.gmx-box { background: #f6f6f6; border-left: 3px solid #c58a1a; padding: 12px 14px; font-size: 14px; line-height: 1.5; color: var(--ink-mid, #444); margin: 0 0 12px; }
+.gmx-box b { color: var(--ink, #222); }
+.gmx-row { display: flex; gap: 8px; margin-bottom: 8px; }
+.gmx-row > * { flex: 1; min-width: 0; }
+.gmx-sub { margin: 0 0 8px; font-size: 13.5px; }
+.gmx-sub label { display: flex; gap: 8px; align-items: center; margin: 5px 0; }
+.gmx-nocard #gm-freq, .gmx-nocard #gm-recur-note, .gmx-nocard #gm-onetime-note, .gmx-nocard #gm-pay, .gmx-nocard .gm-secure[data-step="2"], .gmx-nocard .gm-other, .gmx-nocard #gm-cardname-wrap { display: none !important; }
+.gmx-nocard.gmx-stock #gm-amts, .gmx-nocard.gmx-stock #gm-custom-label, .gmx-nocard.gmx-stock #gm-custom, .gmx-nocard.gmx-stock #gm-lyhint, .gmx-nocard.gmx-stock #gm-levelsbtn, .gmx-nocard.gmx-stock #gm-levelspanel, .gmx-nocard.gmx-stock #gm-amt-err { display: none !important; }
+.gmx-nocard.gmx-stock .gm-label:not(.gmx-keep) { }
+#gmx-submit { display: none; }
+.gmx-nocard #gmx-submit { display: block; }
+.gmx-done { display: none; padding: 26px 22px; }
+.gmx-done.show { display: block; }
+.gmx-done h2 { font-family: 'Lora', serif; font-size: 24px; color: var(--navy, #0048b2); margin: 0 0 6px; }
+.gmx-done p { font-size: 15px; line-height: 1.55; color: var(--ink-mid, #444); margin: 0 0 12px; }
+.gmx-done dl { margin: 0 0 14px; background: #f6f6f6; padding: 12px 14px; font-size: 14.5px; }
+.gmx-done dt { font-weight: 800; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-muted, #666); margin-top: 8px; }
+.gmx-done dt:first-child { margin-top: 0; }
+.gmx-done dd { margin: 2px 0 0; }
+.gmx-ribbon { position: fixed; right: 10px; bottom: 10px; background: #1b1b1b; color: #fff; font-size: 12px; padding: 6px 10px; border-radius: 4px; z-index: 50; opacity: .85; }
+@media (max-width: 400px) { .gmx-m { font-size: 13px; padding-left: 2px; padding-right: 2px; } }
+</style>
+<div class="gmx-ribbon">DEMO: ways-to-give choice (not live, no payments)</div>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const modal = $('gm-modal');
+  const METHODS = [
+    ['card', 'Card', ''],
+    ['check', 'Check', ''],
+    ['stock', 'Stock', ''],
+    ['wire', 'Wire / DAF', ''],
+    ['pledge', 'Pledge', ''],
+  ];
+  const NAMES = { check: 'check', stock: 'stock gift', wire: 'wire or DAF gift', pledge: 'pledge' };
+  let method = 'card';
+
+  // the chooser, at the top of step 2's gift section
+  const box = document.createElement('div');
+  box.className = 'gmx-methods';
+  box.innerHTML = '<span class="gm-label">How would you like to give?</span><div class="gmx-grid" role="radiogroup" aria-label="How would you like to give?">' +
+    METHODS.map(m => '<button type="button" class="gmx-m' + (m[0] === 'card' ? ' on' : '') + '" role="radio" aria-checked="' + (m[0] === 'card') + '" data-m="' + m[0] + '">' + m[1] + '<small>' + m[2] + '</small></button>').join('') + '</div>';
+  const amtSec = $('gm-freq').parentElement;
+  amtSec.insertBefore(box, amtSec.firstChild);
+
+  // the per-method detail panels, right under the amount
+  const panels = document.createElement('div');
+  panels.innerHTML =
+    '<div class="gmx-sec" data-p="check"><div class="gmx-box"><b>Checks are payable to Trinity School.</b> After you submit, we will show you where to send it. If it is already in the mail, tell us so we can watch for it.</div>' +
+      '<div class="gmx-sub"><label><input type="radio" name="gmx-chk" checked> I will mail it soon</label><label><input type="radio" name="gmx-chk"> It is already in the mail</label></div></div>' +
+    '<div class="gmx-sec" data-p="stock"><div class="gmx-box"><b>Gifts of stock are valued on the day they reach us.</b> Tell us what you plan to give and we will send the transfer details to you and your broker. The amounts below are just estimates.</div>' +
+      '<div class="gmx-row"><input class="gm-input" placeholder="Stock name or ticker" aria-label="Stock name or ticker"><input class="gm-input" placeholder="Number of shares" inputmode="numeric" aria-label="Number of shares"></div>' +
+      '<input class="gm-input" placeholder="Estimated value (optional)" inputmode="decimal" aria-label="Estimated value" style="margin-bottom:8px"><input class="gm-input" placeholder="Your broker or firm (optional)" aria-label="Broker"></div>' +
+    '<div class="gmx-sec" data-p="wire"><div class="gmx-box"><b>Wires and donor-advised fund grants.</b> After you submit, we will show you our bank details and the name to put on the transfer, so we can match it to you.</div>' +
+      '<div class="gmx-sub"><label><input type="radio" name="gmx-w" checked> Donor-advised fund grant</label><label><input type="radio" name="gmx-w"> Bank wire</label></div>' +
+      '<input class="gm-input" placeholder="Fund or bank name (optional)" aria-label="Fund or bank name"></div>' +
+    '<div class="gmx-sec" data-p="pledge"><div class="gmx-box"><b>A pledge is a promise to give later.</b> Choose when you expect to pay and we will send you a reminder.</div>' +
+      '<label class="gm-label" for="gmx-date">I expect to pay by</label><input class="gm-input" id="gmx-date" type="date" value="2027-06-30"></div>';
+  $('gm-lyhint').insertAdjacentElement('afterend', panels);
+
+  // wrap "name on card" so it can be hidden for other methods
+  const cn = $('gm-cardname').parentElement; cn.id = 'gm-cardname-wrap';
+
+  // our own submit button for the non-card methods
+  const submit = document.createElement('button');
+  submit.type = 'button'; submit.id = 'gmx-submit'; submit.className = 'gm-pay'; submit.textContent = 'Submit my gift';
+  $('gm-pay').insertAdjacentElement('afterend', submit);
+  const note = document.createElement('div'); note.className = 'gm-secure gmx-keep'; note.id = 'gmx-note'; note.style.display = 'none';
+  note.textContent = 'No payment is taken here. We use your information to follow up and send a receipt.';
+  submit.insertAdjacentElement('afterend', note);
+
+  function pick(m) {
+    method = m;
+    box.querySelectorAll('.gmx-m').forEach(b => { const on = b.dataset.m === m; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
+    modal.classList.toggle('gmx-nocard', m !== 'card');
+    modal.classList.toggle('gmx-stock', m === 'stock');
+    panels.querySelectorAll('.gmx-sec').forEach(s => s.classList.toggle('show', s.dataset.p === m));
+    note.style.display = m === 'card' ? 'none' : '';
+    if (m !== 'card') {   // monthly is card-only
+      const once = document.querySelector('.gm-freqbtn[data-freq="once"]'); if (once && !once.classList.contains('on')) once.click();
+      const a = (typeof gm !== "undefined" && gm.amount) ? '$' + Number(gm.amount).toLocaleString() : '';
+      submit.textContent = m === 'stock' ? 'Submit my stock gift' : m === 'pledge' ? 'Submit my ' + (a ? a + ' ' : '') + 'pledge' : 'Submit my ' + (a ? a + ' ' : '') + NAMES[m];
+    }
+  }
+  box.addEventListener('click', e => { const b = e.target.closest('.gmx-m'); if (b) pick(b.dataset.m); });
+  document.addEventListener('click', () => { if (method !== 'card') setTimeout(() => pick(method), 0); });
+
+
+  // Demo page: the card button never starts a real payment
+  $('gm-pay').addEventListener('click', e => {
+    e.preventDefault(); e.stopImmediatePropagation();
+    const er = $('gm-error'); er.hidden = false; er.textContent = 'This is a demo page, so no payment is taken. Try Check, Stock, Wire / DAF or Pledge to see those paths.';
+  }, true);
+
+  // the pretend confirmation page
+  const done = document.createElement('div'); done.className = 'gmx-done'; done.id = 'gmx-done';
+  $('gm-done').insertAdjacentElement('afterend', done);
+  const ADDR = 'Advancement Office, Trinity School<br>139 West 91st Street<br>New York, NY 10024';
+  const HOW = {
+    check: () => '<h2>Thank you, ' + first() + '. We have your gift information.</h2><p>Your check is the last step. Please send it to:</p><dl><dt>Make the check payable to</dt><dd>Trinity School</dd><dt>Mail to</dt><dd>' + ADDR + '</dd><dt>In the memo line</dt><dd>The Trinity Fund</dd></dl><p>We also emailed these instructions to you.</p>',
+    stock: () => '<h2>Thank you, ' + first() + '. We have your stock gift information.</h2><p>Please give these details to your broker. Ask them to tell us when the shares are sent so we can match them to you.</p><dl><dt>Broker</dt><dd>[Brokerage name]</dd><dt>DTC number</dt><dd>[sample: from the Advancement Office]</dd><dt>Account name and number</dt><dd>[sample]</dd></dl><p>Questions? Call <b>(212) 932-6860</b> or email trinityfund@trinityschoolnyc.org.</p>',
+    wire: () => '<h2>Thank you, ' + first() + '. We have your gift information.</h2><p>To complete your gift, send the transfer with these details. Put your name in the reference so we can match it.</p><dl><dt>Bank</dt><dd>[sample bank name]</dd><dt>Account name</dt><dd>Trinity School</dd><dt>Routing and account numbers</dt><dd>[sample]</dd><dt>Reference</dt><dd>' + first() + ' ' + last() + ', Trinity Fund</dd></dl><p>For a DAF grant, use the name <b>Trinity School</b> and our tax ID <b>[sample]</b>.</p>',
+    pledge: () => '<h2>Thank you, ' + first() + '. Your pledge is recorded.</h2><p>We will email you a reminder before <b>' + new Date($('gmx-date').value + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) + '</b>. When you are ready, you can pay by card, check or any other way. Just reply to that email.</p>',
+  };
+  const first = () => $('gm-first').value.trim() || 'friend', last = () => $('gm-last').value.trim();
+  submit.addEventListener('click', () => {
+    if (method !== 'stock' && !(typeof gm !== "undefined" && gm.amount >= 5)) { document.getElementById('gm-error').hidden = false; document.getElementById('gm-error').textContent = 'Please choose or enter a gift amount.'; return; }
+    $('gm-body').hidden = true; $('gm-who').hidden = true; $('gm-aud').hidden = true;
+    done.innerHTML = HOW[method]() + '<button type="button" class="gm-pay" style="max-width:280px" onclick="location.reload()">Start over</button>';
+    done.classList.add('show');
+    if (window.gmSetStep) gmSetStep(3);
+    modal.classList.remove('gmx-nocard');
+  });
+})();
+</script>
