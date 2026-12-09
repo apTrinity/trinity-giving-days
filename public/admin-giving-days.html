@@ -122,6 +122,19 @@
     table.gt.pl tr.pl-first td { border-top: 2px solid #e4e0d8; }
     table.gt.pl .num { text-align: right; white-space: nowrap; }
     .pl-st-sent { background: #e4f3ea; } .pl-st-bulk { background: #e6eaf5; } .pl-st-hold { background: #fbf1d0; } .pl-st-paid { background: #efece6; }
+    a.pl-open { display: block; text-decoration: none; } a.pl-open:hover { text-decoration: underline; }
+    .pd-body { padding: 18px 22px; overflow: auto; max-height: calc(100vh - 170px); }
+    .pd-body h3 { font-size: 15px; color: var(--navy); margin: 18px 0 8px; } .pd-body h3:first-child { margin-top: 0; }
+    .pd-kv { display: grid; grid-template-columns: 150px 1fr 150px 1fr; gap: 6px 14px; font-size: 13px; }
+    .pd-kv dt { color: var(--mute); } .pd-kv dd { margin: 0; }
+    .pd-pledge { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; background: #fff; }
+    .pd-pledge .pd-top { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; margin-bottom: 10px; }
+    .pd-pledge .pd-fund { font-weight: 700; color: var(--navy); font-size: 14px; }
+    table.pd-inst { border-collapse: collapse; font-size: 12.5px; margin-top: 10px; min-width: 420px; }
+    table.pd-inst th { text-align: left; font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: #999; padding: 4px 14px 4px 0; border-bottom: 1px solid #eee; }
+    table.pd-inst td { padding: 4px 14px 4px 0; border-bottom: 1px solid #f5f4f1; } table.pd-inst td.num, table.pd-inst th.num { text-align: right; }
+    table.pd-inst tr.pd-paid td { color: #aaa; } table.pd-inst tr.pd-fy td:first-child { font-weight: 700; }
+    .pd-send { border-top: 1px solid #f0eeec; padding: 8px 0; font-size: 13px; } .pd-send iframe { width: 100%; height: 380px; border: 1px solid var(--line); border-radius: 8px; margin-top: 8px; background: #fff; }
     .pldlg-body { display: grid; grid-template-columns: 260px 1fr; gap: 0; height: min(640px, calc(100vh - 170px)); }
     .pldlg-list { border-right: 1px solid var(--line); overflow: auto; }
     .pldlg-list label { display: flex; gap: 8px; align-items: flex-start; padding: 9px 12px; border-bottom: 1px solid #f0eeec; margin: 0; text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 400; color: var(--ink); cursor: pointer; }
@@ -680,7 +693,13 @@
   </dialog>
 </div>
 
-<dialog id="pldlg" style="width:min(1100px, calc(100vw - 24px))">
+<dialog id="pddlg" style="width:min(940px, calc(100vw - 24px))">
+  <div class="dlg-head"><h2 id="pd-title">Pledge details</h2><button id="pddlg-x" aria-label="Close">×</button></div>
+  <div class="pd-body" id="pd-body"></div>
+  <div class="dlg-foot"><a class="btn small ghost" id="pd-re" target="_blank" rel="noopener" style="text-decoration:none">Constituent in Raiser's Edge ↗</a><span class="spacer"></span><button class="btn ghost" id="pd-close">Close</button></div>
+</dialog>
+
+<dialog id="pldlg"style="width:min(1100px, calc(100vw - 24px))">
   <div class="dlg-head"><h2 id="pld-title">Review reminder emails</h2><button id="pldlg-x" aria-label="Close">×</button></div>
   <div class="pldlg-body">
     <div class="pldlg-list" id="pld-list"></div>
@@ -1109,7 +1128,7 @@ function renderPledges() {
       const email = p.email1 ? esc(p.email1) + (p.email2 ? ' · cc ' + esc(p.email2) : '') : '<span style="color:var(--red)">No Email 1</span>';
       return `<tr class="${firstOfPerson ? 'pl-first' : ''}${!p.in_query ? ' gt-dim' : ''}" data-id="${esc(p.gift_id)}">
         <td><input type="checkbox" class="pl-ck" data-id="${esc(p.gift_id)}"${PL.checked.has(p.gift_id) ? ' checked' : ''} aria-label="Check pledge ${esc(p.gift_id)}"></td>
-        <td>${firstOfPerson ? `<div class="nm">${esc(p.name)}</div><div class="sub">${esc(p.primary_code || '')} · RE ${esc(p.constituent_id || '')} · Dear ${esc(p.salutation || '')}</div><div class="sub">${email}</div>` : '<div class="sub">same donor</div>'}</td>
+        <td>${firstOfPerson ? `<a href="#" class="nm pl-open" data-cid="${esc(p.constituent_system_id)}" title="See pledge details">${esc(p.name)}</a><div class="sub">${esc(p.primary_code || '')} · RE ${esc(p.constituent_id || '')} · Dear ${esc(p.salutation || '')}</div><div class="sub">${email}</div>` : '<div class="sub">same donor</div>'}</td>
         <td>${esc(p.fund || p.campaign || '')}<div class="sub">Gift ${esc(p.gift_id)}${p.appeal ? ' · ' + esc(p.appeal) : ''}${p.fundraiser ? ' · ' + esc(p.fundraiser) : ''}</div></td>
         <td class="num"><div class="amt">${plMoney(p.amount)}</div></td>
         <td class="num"><div class="amt">${plMoney(p.balance)}</div></td>
@@ -1191,6 +1210,47 @@ $('pld-go').onclick = async () => {
     plClose(); toast(`Sending ${r.total} email${r.total === 1 ? '' : 's'}…`); plStatusBox({}, { state: 'running', sent: 0, failed: 0, total: r.total }); plWatch();
   } catch (err) { toast(err.message, true); }
 };
+// Pledge details: everything about one person's pledges, their installments and the reminders already sent.
+const PL_RE_ENV = '?envid=p-De4NWbbqzUeno2SrGlrLIQ&svcid=renxt';
+const plGiftLink = p => p.gift_system_id ? 'https://host.nxt.blackbaud.com/gift/page/' + encodeURIComponent(p.gift_system_id) + PL_RE_ENV : null;
+async function plDetails(cid) {
+  const ps = PL.items.filter(p => p.constituent_system_id === cid).sort((a, b) => String(a.gift_date || '').localeCompare(String(b.gift_date || '')));
+  if (!ps.length) return;
+  const f = ps[0], kv = (k, v) => v ? `<dt>${esc(k)}</dt><dd>${v}</dd>` : '';
+  $('pd-title').textContent = f.name || 'Pledge details';
+  $('pd-re').href = 'https://app.blackbaud.com/constituent/records/' + encodeURIComponent(cid) + PL_RE_ENV;
+  const fy = PL.fy || {};
+  const pledgeCard = p => {
+    const inst = (p.installments || []).map(i => {
+      const inFy = i.date >= fy.start && i.date <= fy.end, paid = !(Number(i.balance) > 0);
+      return `<tr class="${paid ? 'pd-paid' : ''}${inFy ? ' pd-fy' : ''}"><td>${esc(plDate(i.date))}</td><td class="num">${plMoney(i.amount)}</td><td class="num">${plMoney(i.balance)}</td><td>${paid ? 'Paid' : inFy ? 'Due this FY' : i.date < fy.start ? 'Overdue (before this FY)' : 'Later'}</td></tr>`;
+    }).join('');
+    const link = plGiftLink(p);
+    return `<div class="pd-pledge">
+      <div class="pd-top"><div><div class="pd-fund">${esc(p.fund || p.campaign || 'Pledge')}</div><div class="hint">Gift ${esc(p.gift_id)}${p.gift_date ? ' · pledged ' + esc(plDate(p.gift_date)) : ''}${link ? ` · <a href="${esc(link)}" target="_blank" rel="noopener">open in RE ↗</a>` : ''}</div></div>
+        <div><span class="pill ${p.status === 'Sent' ? 'ok' : p.status === 'Hold' ? 'warn' : 'idle'}">${esc(p.status)}</span></div></div>
+      <dl class="pd-kv">${kv('Pledge', plMoney(p.amount))}${kv('Balance', plMoney(p.balance))}${kv('Due this FY', '<b>' + plMoney(p.due_fy) + '</b>')}${kv('Frequency', esc(p.frequency || ''))}
+        ${kv('Campaign', esc(p.campaign || ''))}${kv('Appeal', esc(p.appeal || ''))}${kv('Fundraiser', esc(p.fundraiser || ''))}${kv('Reference', esc(p.reference || ''))}
+        ${kv('Reminder sent', p.sent_at ? esc(plDate(p.sent_at)) + ' by ' + esc(String(p.sent_by || '').split('@')[0]) + (p.action_logged_at ? ' · logged in RE' : ' · <span style="color:var(--red)">not logged in RE</span>') : '')}${kv('Notes', esc(p.notes || ''))}
+        ${!p.in_query ? kv('In RE', 'No longer in the pledge query (usually paid in full)') : ''}</dl>
+      ${inst ? `<table class="pd-inst"><thead><tr><th>Installment due</th><th class="num">Amount</th><th class="num">Balance</th><th></th></tr></thead><tbody>${inst}</tbody></table>` : ''}
+    </div>`;
+  };
+  const person = `<dl class="pd-kv">${kv('Addressee', esc(f.addressee || ''))}${kv('Salutation', 'Dear ' + esc(f.salutation || ''))}${kv('Primary code', esc(f.primary_code || ''))}${kv('All codes', esc((f.codes || []).join(', ')))}
+    ${kv('Email 1', f.email1 ? esc(f.email1) : '<span style="color:var(--red)">none</span>')}${kv('Email 2', esc(f.email2 || ''))}${kv('Spouse', esc(f.spouse || ''))}${kv('RE ID', esc(f.constituent_id || ''))}${kv('Address', esc(f.address || '').replace(/\n/g, '<br>'))}</dl>`;
+  $('pd-body').innerHTML = `<h3>${ps.length} pledge${ps.length === 1 ? '' : 's'} · ${plMoney(ps.reduce((s, p) => s + Number(p.due_fy || 0), 0))} due this fiscal year</h3>${ps.map(pledgeCard).join('')}
+    <h3>Donor</h3>${person}<h3>Reminders sent</h3><div id="pd-sends" class="hint">Loading…</div>`;
+  $('pddlg').showModal();
+  try {
+    const j = await api('GET', '/api/admin/gd/pledges/sends?constituent=' + encodeURIComponent(cid));
+    $('pd-sends').innerHTML = j.items.length ? j.items.map((s, i) => `<div class="pd-send"><b>${esc(plDate(s.at))}</b> ${esc(new Date(s.at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }))} · ${s.is_test ? '<span class="pill idle">Test</span> ' : ''}${s.ok ? 'sent' : '<span style="color:var(--red)">failed: ' + esc(s.error || '') + '</span>'} to ${esc(s.to_email)}${s.cc_email ? ', cc ' + esc(s.cc_email) : ''} by ${esc(String(s.by || '').split('@')[0])}${s.is_test ? '' : s.action_ok ? ' · logged in RE' : s.ok ? ' · <span style="color:var(--red)">not logged in RE</span>' : ''}
+      <details><summary class="hint" style="cursor:pointer">See the email</summary><iframe sandbox data-i="${i}" title="Sent email"></iframe></details></div>`).join('')
+      : 'No reminder emails sent from here yet.';
+    document.querySelectorAll('#pd-sends iframe').forEach(fr => { fr.srcdoc = j.items[+fr.dataset.i].html || ''; });
+  } catch (e) { $('pd-sends').textContent = 'Could not load sent reminders: ' + e.message; }
+}
+$('pl-list').addEventListener('click', e => { const a = e.target.closest('.pl-open'); if (!a) return; e.preventDefault(); plDetails(a.dataset.cid); });
+$('pddlg-x').onclick = () => $('pddlg').close(); $('pd-close').onclick = () => $('pddlg').close();
 $('pl-send').onclick = () => plOpen('bulk');
 $('pl-test').onclick = () => plOpen('test');
 

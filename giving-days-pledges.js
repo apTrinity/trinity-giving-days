@@ -408,6 +408,16 @@ module.exports = function mountPledges(app, { supabase, requireAdmin, skyRequest
     }).catch(e => { sending = { ...sending, state: 'error', error: e.message }; });
   });
 
+  // Reminders sent to one person (details window), newest first.
+  app.get('/api/admin/gd/pledges/sends', requireAdmin, async (req, res) => {
+    const cid = String(req.query.constituent || '');
+    if (!/^\d{1,12}$/.test(cid)) return res.status(400).json({ error: 'Missing constituent.' });
+    const { data, error } = await supabase.from('gd_pledge_sends').select('id, at, by, gift_ids, to_email, cc_email, subject, html, is_test, ok, error, action_ok, action_error')
+      .eq('constituent_system_id', cid).order('at', { ascending: false }).limit(50);
+    if (error) return res.status(missingTable(error) ? 200 : 500).json(missingTable(error) ? { items: [] } : { error: error.message });
+    res.json({ items: data || [] });
+  });
+
   // The newest refresh saved in the database (survives restarts, unlike `refresh`).
   async function lastRefreshed() {
     try { const { data } = await supabase.from('gd_pledges').select('refreshed_at').order('refreshed_at', { ascending: false }).limit(1); return data && data[0] ? data[0].refreshed_at : null; } catch (e) { return null; }
