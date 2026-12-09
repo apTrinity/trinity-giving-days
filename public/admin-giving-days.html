@@ -1103,7 +1103,7 @@ function renderPledges() {
   const all = rows.every(p => PL.checked.has(p.gift_id));
   let prev = null;
   $('pl-list').innerHTML = `<div class="gt-wrap"><div class="gt-count">${rows.length} pledge${rows.length === 1 ? '' : 's'}, ${new Set(rows.map(p => p.constituent_system_id)).size} people · due this FY ${plMoney(rows.reduce((s, p) => s + Number(p.due_fy || 0), 0))}</div>
-    <table class="gt pl"><thead><tr><th><input type="checkbox" id="pl-all" aria-label="Check all shown"${all ? ' checked' : ''}></th><th>Donor</th><th>Fund</th><th class="num">Pledge</th><th class="num">Due this FY</th><th>Next installment</th><th>Status</th><th>Notes</th><th>Sent</th></tr></thead><tbody>` +
+    <table class="gt pl"><thead><tr><th><input type="checkbox" id="pl-all" aria-label="Check all shown"${all ? ' checked' : ''}></th><th>Donor</th><th>Fund</th><th class="num">Pledge</th><th class="num">Balance</th><th class="num">Due this FY</th><th>Next installment</th><th>Status</th><th>Notes</th><th>Sent</th></tr></thead><tbody>` +
     rows.map(p => {
       const firstOfPerson = p.constituent_system_id !== prev; prev = p.constituent_system_id;
       const email = p.email1 ? esc(p.email1) + (p.email2 ? ' · cc ' + esc(p.email2) : '') : '<span style="color:var(--red)">No Email 1</span>';
@@ -1111,7 +1111,8 @@ function renderPledges() {
         <td><input type="checkbox" class="pl-ck" data-id="${esc(p.gift_id)}"${PL.checked.has(p.gift_id) ? ' checked' : ''} aria-label="Check pledge ${esc(p.gift_id)}"></td>
         <td>${firstOfPerson ? `<div class="nm">${esc(p.name)}</div><div class="sub">${esc(p.primary_code || '')} · RE ${esc(p.constituent_id || '')} · Dear ${esc(p.salutation || '')}</div><div class="sub">${email}</div>` : '<div class="sub">same donor</div>'}</td>
         <td>${esc(p.fund || p.campaign || '')}<div class="sub">Gift ${esc(p.gift_id)}${p.appeal ? ' · ' + esc(p.appeal) : ''}${p.fundraiser ? ' · ' + esc(p.fundraiser) : ''}</div></td>
-        <td class="num"><div class="amt">${plMoney(p.amount)}</div><div class="sub">balance ${plMoney(p.balance)} · ${esc(p.frequency || '')}</div></td>
+        <td class="num"><div class="amt">${plMoney(p.amount)}</div></td>
+        <td class="num"><div class="amt">${plMoney(p.balance)}</div></td>
         <td class="num"><div class="amt">${plMoney(p.due_fy)}</div></td>
         <td class="dt">${p.next_due_date ? esc(plDate(p.next_due_date)) + '<div class="sub">' + plMoney(p.next_due_amount) + '</div>' : ''}</td>
         <td><select class="pl-st ${plStClass(p.status)}" data-id="${esc(p.gift_id)}" aria-label="Status">${PL.statuses.map(s => `<option${s === p.status ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select>${p.paid_auto ? '<div class="sub">marked by refresh</div>' : ''}</td>
