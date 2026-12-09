@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Trinity Admin — SKY API usage</title>
+<link rel="icon" href="/favicon.png">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif; background: #f0ede8; color: #222; min-height: 100vh; font-size: 14px; }
+  header { background: #172853; border-bottom: 3px solid #F2CC07; color: #fff; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  header h1 { font-size: 17px; font-weight: 600; }
+  header .meta { font-size: 12px; opacity: .8; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 48px; }
+  .bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+  select, button, input { font: inherit; padding: 6px 10px; border: 1px solid #c9c3b8; border-radius: 6px; background: #fff; }
+  button { cursor: pointer; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .card { background: #fff; border-radius: 8px; padding: 14px 16px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .card .l { font-size: 12px; color: #6b6b6b; margin-bottom: 4px; }
+  .card .v { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; color: #172853; }
+  .card .s { font-size: 12px; color: #6b6b6b; margin-top: 2px; }
+  section { background: #fff; border-radius: 8px; padding: 16px; margin-bottom: 20px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  section h2 { font-size: 15px; font-weight: 600; color: #172853; margin-bottom: 4px; }
+  section .sub { font-size: 12px; color: #6b6b6b; margin-bottom: 12px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: #444; margin-bottom: 10px; }
+  .legend span { display: inline-flex; align-items: center; gap: 5px; }
+  .sw { width: 10px; height: 10px; border-radius: 2px; display: inline-block; flex: none; }
+  .chart { display: flex; align-items: flex-end; gap: 3px; height: 220px; border-bottom: 1px solid #c2c2c2; position: relative; }
+  .col { flex: 1; display: flex; flex-direction: column-reverse; min-width: 0; height: 100%; justify-content: flex-start; cursor: default; }
+  .col div { width: 100%; }
+  .col div:last-child { border-radius: 3px 3px 0 0; }
+  .xlab { display: flex; gap: 3px; font-size: 11px; color: #6b6b6b; margin-top: 4px; }
+  .xlab span { flex: 1; text-align: center; min-width: 0; overflow: hidden; white-space: nowrap; }
+  .ymax { position: absolute; top: -2px; left: 0; font-size: 11px; color: #6b6b6b; background: #fff; padding-right: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; font-weight: 500; color: #6b6b6b; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid #e3ded5; }
+  td { padding: 7px 8px; border-bottom: 1px solid #f0ede8; vertical-align: top; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; word-break: break-all; }
+  .err { color: #b42318; }
+  .muted { color: #6b6b6b; }
+  .tag { font-size: 11px; padding: 1px 6px; border-radius: 4px; background: #eef2fb; color: #172853; margin-left: 4px; }
+  .notice { background: #fff6d6; border: 1px solid #f2cc07; border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; }
+  #login { max-width: 360px; margin: 60px auto; background: #fff; border-radius: 10px; padding: 24px; box-shadow: 0 8px 32px rgba(0,0,0,.12); display: none; }
+  #login h2 { color: #172853; margin-bottom: 12px; font-size: 17px; }
+  #login input { width: 100%; margin-bottom: 10px; }
+  #login button { width: 100%; background: #172853; color: #fff; border-color: #172853; }
+  #tip { position: fixed; pointer-events: none; background: #172853; color: #fff; font-size: 12px; padding: 8px 10px; border-radius: 6px; display: none; z-index: 10; max-width: 320px; }
+  .scroll { overflow-x: auto; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>SKY API usage</h1><div class="meta">Every call the giving platform makes to Blackbaud, and which job or page made it</div></div>
+  <div class="meta" id="who"></div>
+</header>
+
+<div id="login">
+  <h2>Sign in</h2>
+  <input id="em" type="email" placeholder="name@trinityschoolnyc.org" autocomplete="username">
+  <input id="pw" type="password" placeholder="Password" autocomplete="current-password">
+  <button id="go">Sign in</button>
+  <p id="lerr" class="err" style="margin-top:10px"></p>
+</div>
+
+<main id="app" style="display:none">
+  <div id="notice"></div>
+  <div class="bar">
+    <div><select id="days"><option value="1">Today</option><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option></select>
+      <button id="refresh">Refresh</button></div>
+    <div class="muted" id="updated"></div>
+  </div>
+
+  <div class="cards">
+    <div class="card"><div class="l">Last 15 minutes</div><div class="v" id="k15">–</div></div>
+    <div class="card"><div class="l">Today</div><div class="v" id="ktoday">–</div></div>
+    <div class="card"><div class="l" id="kwinl">Last 30 days</div><div class="v" id="kwin">–</div><div class="s" id="kerr"></div></div>
+    <div class="card"><div class="l">Of the 25,000 daily limit</div><div class="v" id="kpct">–</div><div class="s">standard API calls, last 24 hours</div></div>
+  </div>
+
+  <section>
+    <h2>Daily calls by source</h2>
+    <div class="sub">Each bar is one day (New York time), split by the job or page that made the calls. Hover a bar for the breakdown.</div>
+    <div class="legend" id="legend"></div>
+    <div class="chart" id="chart"></div>
+    <div class="xlab" id="xlab"></div>
+  </section>
+
+  <section>
+    <h2>Right now</h2>
+    <div class="sub">Calls in the last 15 minutes. This page refreshes every 30 seconds.</div>
+    <div class="scroll"><table><thead><tr><th>Source</th><th class="n">Calls</th><th class="n">Errors</th><th class="n">Last call</th></tr></thead><tbody id="recent"></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>By source</h2>
+    <div class="sub" id="srcsub"></div>
+    <div class="scroll"><table><thead><tr><th>Source</th><th class="n">Calls</th><th class="n">Share</th><th class="n">Errors</th><th class="n">Avg time</th></tr></thead><tbody id="sources"></tbody></table></div>
+  </section>
+
+  <section>
+    <h2>Top endpoints</h2>
+    <div class="sub">Record IDs are shown as {id}, so the same kind of call groups together.</div>
+    <div class="scroll"><table><thead><tr><th>Endpoint</th><th class="n">Calls</th><th class="n">Share</th><th>Mostly from</th></tr></thead><tbody id="endpoints"></tbody></table></div>
+  </section>
+</main>
+<div id="tip"></div>
+
+<script src="/vendor/supabase-js-2.119.2.js"></script>
+<script>
+const COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'];
+const OTHER = '#b4b2a9';
+let sb = null, token = null, timer = null;
+const $ = id => document.getElementById(id);
+const fmt = n => Number(n || 0).toLocaleString('en-US');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ago = t => { const s = Math.max(0, Math.round((Date.now() - new Date(t)) / 1000)); return s < 60 ? s + 's ago' : s < 3600 ? Math.round(s / 60) + 'm ago' : Math.round(s / 3600) + 'h ago'; };
+
+async function init() {
+  const cfg = await fetch('/api/admin/config').then(r => r.json()).catch(() => ({ error: 'Could not reach the server.' }));
+  if (cfg.error) { $('login').style.display = 'block'; $('lerr').textContent = cfg.error; return; }
+  sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);   // same login as the other admin pages
+  sb.auth.onAuthStateChange((_e, s) => { if (s) token = s.access_token; });
+  const { data: { session } } = await sb.auth.getSession();
+  if (session) start(session); else $('login').style.display = 'block';
+  $('go').onclick = login;
+  $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
+  $('days').onchange = load;
+  $('refresh').onclick = load;
+}
+
+async function login() {
+  $('lerr').textContent = '';
+  const { data, error } = await sb.auth.signInWithPassword({ email: $('em').value.trim(), password: $('pw').value });
+  if (error) { $('lerr').textContent = error.message; return; }
+  start(data.session);
+}
+
+function start(session) {
+  token = session.access_token;
+  $('login').style.display = 'none';
+  $('app').style.display = 'block';
+  $('who').textContent = session.user.email;
+  load();
+  clearInterval(timer);
+  timer = setInterval(() => { if (!document.hidden) load(); }, 30000);
+}
+
+async function load() {
+  const days = $('days').value;
+  let d;
+  try {
+    const r = await fetch('/api/admin/sky-usage?days=' + days, { headers: { Authorization: 'Bearer ' + token } });
+    d = await r.json();
+    if (r.status === 401) { $('app').style.display = 'none'; $('login').style.display = 'block'; return; }
+    if (!r.ok) throw new Error(d.error || r.statusText);
+  } catch (e) { $('notice').innerHTML = '<div class="notice">' + esc(e.message) + '</div>'; return; }
+  render(d);
+}
+
+function render(d) {
+  const t = d.totals || {};
+  const winLabel = $('days').selectedOptions[0].textContent;
+  $('notice').innerHTML = d.logging ? '' : '<div class="notice">Logging is off on this server (the table was not found or SKY_USAGE_LOG=off). Run sql/gd-31-sky-call-log.sql in Supabase and restart.</div>';
+  $('k15').textContent = fmt(t.last_15_min);
+  $('ktoday').textContent = fmt(t.today);
+  $('kwinl').textContent = winLabel;
+  $('kwin').textContent = fmt(t.window);
+  $('kerr').textContent = t.errors ? fmt(t.errors) + ' failed or blocked' : 'no errors';
+  $('kpct').textContent = Math.round((t.last_24h || 0) / 250) + '%';
+  $('updated').textContent = 'Updated ' + new Date(d.generated_at).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit' }) + ' · server: ' + (d.instance || '');
+  $('srcsub').textContent = winLabel + '. A "web:" source is a page or form request; a "job:" source is a timer on the server.';
+
+  // Sources, biggest first; the top 7 get colors, the rest share gray.
+  const sources = d.sources || [];
+  const total = sources.reduce((a, s) => a + s.calls, 0) || 1;
+  const colorOf = {};
+  sources.forEach((s, i) => { colorOf[s.source] = i < 7 ? COLORS[i] : OTHER; });
+  const legendItems = sources.slice(0, 7).map(s => [s.source, colorOf[s.source]]);
+  if (sources.length > 7) legendItems.push(['Other sources', OTHER]);
+  $('legend').innerHTML = legendItems.map(([n, c]) => '<span><i class="sw" style="background:' + c + '"></i>' + esc(n) + '</span>').join('');
+
+  // Chart: one column per day, including days with no calls.
+  const byDay = {};
+  for (const r of d.daily || []) (byDay[r.day] = byDay[r.day] || []).push(r);
+  const dayList = [];
+  const n = Math.max(1, d.days || 30);
+  for (let i = n - 1; i >= 0; i--) dayList.push(new Date(Date.now() - i * 86400000).toLocaleDateString('en-CA', { timeZone: 'America/New_York' }));
+  const max = Math.max(1, ...dayList.map(k => (byDay[k] || []).reduce((a, r) => a + r.calls, 0)));
+  const step = Math.ceil(dayList.length / 8);
+  $('chart').innerHTML = '<span class="ymax">' + fmt(max) + '</span>' + dayList.map(k => {
+    const rows = (byDay[k] || []).sort((a, b) => sources.findIndex(s => s.source === a.source) - sources.findIndex(s => s.source === b.source));
+    const sum = rows.reduce((a, r) => a + r.calls, 0);
+    const tip = '<b>' + k + ' — ' + fmt(sum) + ' calls</b><br>' + rows.slice().sort((a, b) => b.calls - a.calls).map(r => esc(r.source) + ': ' + fmt(r.calls)).join('<br>');
+    return '<div class="col" data-tip="' + esc(tip) + '">' + rows.map(r => '<div style="height:' + (r.calls / max * 100) + '%;background:' + (colorOf[r.source] || OTHER) + '"></div>').join('') + '</div>';
+  }).join('');
+  $('xlab').innerHTML = dayList.map((k, i) => '<span>' + (i % step === 0 || i === dayList.length - 1 ? Number(k.slice(5, 7)) + '/' + Number(k.slice(8)) : '') + '</span>').join('');
+
+  $('recent').innerHTML = (d.recent || []).length ? d.recent.map(r => '<tr><td><i class="sw" style="background:' + (colorOf[r.source] || OTHER) + '"></i> ' + esc(r.source) + '</td><td class="n">' + fmt(r.calls) + '</td><td class="n' + (r.errors ? ' err' : '') + '">' + fmt(r.errors) + '</td><td class="n muted">' + ago(r.last_at) + '</td></tr>').join('')
+    : '<tr><td colspan="4" class="muted">No SKY calls in the last 15 minutes.</td></tr>';
+
+  $('sources').innerHTML = sources.length ? sources.map(s => '<tr><td><i class="sw" style="background:' + colorOf[s.source] + '"></i> ' + esc(s.source) + '</td><td class="n">' + fmt(s.calls) + '</td><td class="n">' + Math.round(s.calls / total * 100) + '%</td><td class="n' + (s.errors ? ' err' : '') + '">' + fmt(s.errors) + '</td><td class="n muted">' + fmt(s.avg_ms) + ' ms</td></tr>').join('')
+    : '<tr><td colspan="5" class="muted">No calls logged yet.</td></tr>';
+
+  $('endpoints').innerHTML = (d.endpoints || []).length ? d.endpoints.map(e => '<tr><td class="mono">' + esc(e.method) + ' ' + esc(e.endpoint) + (e.api === 'payments' ? '<span class="tag">Payments</span>' : '') + '</td><td class="n">' + fmt(e.calls) + '</td><td class="n">' + Math.round(e.calls / total * 100) + '%</td><td class="muted">' + esc(e.top_source) + '</td></tr>').join('')
+    : '<tr><td colspan="4" class="muted">No calls logged yet.</td></tr>';
+}
+
+// Tooltip for chart columns
+document.addEventListener('mousemove', e => {
+  const col = e.target.closest && e.target.closest('.col');
+  const tip = $('tip');
+  if (!col) { tip.style.display = 'none'; return; }
+  tip.innerHTML = col.dataset.tip;
+  tip.style.display = 'block';
+  tip.style.left = Math.min(e.clientX + 12, innerWidth - tip.offsetWidth - 8) + 'px';
+  tip.style.top = (e.clientY + 12) + 'px';
+});
+
+init();
+</script>
+</body>
+</html>

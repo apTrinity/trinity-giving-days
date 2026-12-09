@@ -177,7 +177,7 @@ module.exports = function mountGivingDaysOffline(app, { supabase, requireAdmin, 
   app.get('/api/admin/gd/offline/status', requireAdmin, (req, res) => res.json({ ...run, query_id: run.query_id || queryId({}), configured_id: queryId({}), schedule: scheduled(), alert, server_started: STARTED }));
 
   // Automatic: 90 seconds after the server starts, then every 30 minutes (only when a query ID is set).
-  const tick = () => { const id = queryId({}); if (scheduled() && run.state !== 'running') execute(true, 'automatic', id); };
+  const tick = () => { const id = queryId({}); if (scheduled() && run.state !== 'running') require('./sky-usage').withSource('job: Giving Days offline gift check (every 30 min)', () => execute(true, 'automatic', id)); };
   setTimeout(() => { tick(); setInterval(tick, 30 * 60 * 1000).unref(); }, 90 * 1000).unref();
 };
 

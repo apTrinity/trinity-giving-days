@@ -368,7 +368,7 @@ module.exports = function mountGivingDaysSync(app, { supabase, requireAdmin, sky
     setInterval(() => {
       const et = new Date(new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }));
       const day = et.toISOString().slice(0, 10) + '|' + et.getFullYear() + et.getMonth() + et.getDate();
-      if (et.getHours() === 3 && lastDay !== day && run.state !== 'running') { lastDay = day; previewed = true; execute(true, 'nightly'); }
+      if (et.getHours() === 3 && lastDay !== day && run.state !== 'running') { lastDay = day; previewed = true; require('./sky-usage').withSource('job: Giving Days nightly RE sync (3 a.m.)', () => execute(true, 'nightly')); }
     }, 10 * 60 * 1000).unref();
   }
 };

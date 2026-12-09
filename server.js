@@ -20,6 +20,7 @@ const axios        = require('axios');
 const path         = require('path');
 const { Resend }   = require('resend');
 const { createClient } = require('@supabase/supabase-js');
+const skyUsage     = require('./sky-usage');   // SKY API call log: which job or page makes each call
 
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
 
@@ -508,6 +509,7 @@ const PORT = process.env.PORT || 3001;
 
 app.disable('x-powered-by');
 app.use(express.json());
+app.use(skyUsage.requestLabeler);   // labels each request's SKY calls for the usage log (sky-usage.js)
 
 // ── Security headers ─────────────────────────────────────────────────────────
 // Safe ones are on. The Content-Security-Policy is REPORT-ONLY for now: browsers note what it would have blocked (printed in the
@@ -764,6 +766,7 @@ async function refreshAccessToken() {
 // Step A4 — Wrapper that retries once with a fresh token if we get a 401
 // Pass subscriptionKey to override the default (e.g. for Payments API calls)
 async function skyRequest(config, subscriptionKey) {
+  const usage = { caller: skyUsage.callerOf(), payments: !!subscriptionKey && subscriptionKey === process.env.BBMS_API_KEY };   // before any await
   if (config.timeout == null) config.timeout = 90000;   // a stalled Blackbaud call must fail, not hang a run on "running" until a restart
   config.headers = {
     ...config.headers,
@@ -772,13 +775,13 @@ async function skyRequest(config, subscriptionKey) {
   };
 
   try {
-    return await axios(config);
+    return await skyUsage.track(config, usage, () => axios(config));
   } catch (err) {
     if (err.response?.status === 401) {
       // Token expired — refresh and retry once
       await refreshAccessToken();
       config.headers['Authorization'] = `Bearer ${tokens.access_token}`;
-      return await axios(config);
+      return await skyUsage.track(config, usage, () => axios(config));
     }
     throw err;
   }
@@ -1916,7 +1919,7 @@ async function syncParentsOfflineGifts() {
 // Sync parents offline gifts on startup and every 30 minutes.
 // Wrapped in try/catch so a failed background sync doesn't crash the interval.
 async function runParentsSyncSafe() {
-  try { await syncParentsOfflineGifts(); }
+  try { await skyUsage.withSource('job: parents offline gift sync (every 30 min)', () => syncParentsOfflineGifts()); }
   catch (err) { /* already logged inside syncParentsOfflineGifts */ }
 }
 if (PARENTS_ON && backgroundAllowed()) setTimeout(() => {
@@ -2643,6 +2646,10 @@ async function requireAdmin(req, res, next) {
   securityWatch.adminData(req);   // emails if the big data lists are pulled over and over (scraping)
   next();
 }
+
+// SKY API usage log: GET /api/admin/sky-usage, read by public/admin-sky-usage.html
+try { skyUsage.mount(app, { supabase, requireAdmin, backgroundAllowed }); }
+catch (err) { console.error('SKY usage log failed to load:', err.message); }
 
 // Giving Days campaign + admin routes (separate file; a failure here must not stop the parents routes)
 let gdAdmin = null, gdAudiences = null;
