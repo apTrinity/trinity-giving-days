@@ -1024,13 +1024,14 @@ $('fe-step2').onclick = () => { $('fe-step2').classList.remove('ghost'); $('fe-s
 
 // ── Pledge reminders ──
 const PL = { items: [], statuses: [], fy: null, view: 'review', checked: new Set(), emails: [], mode: 'bulk', cur: 0, poll: null };
-const PL_VIEWS = [['review', 'To review'], ['multi', 'Multi-pledge'], ['nodue', 'Nothing due this FY'], ['paid', 'Paid / closed'], ['all', 'All']];
+const PL_VIEWS = [['review', 'To review'], ['multi', 'Multi-pledge'], ['auto', 'Auto-pay (EFT)'], ['nodue', 'Nothing due this FY'], ['paid', 'Paid / closed'], ['all', 'All']];
 const plMoney = n => n == null ? '' : '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const plDate = d => d ? new Date(d.length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
 const plStClass = s => ({ 'Sent': 'pl-st-sent', 'Sent One Off': 'pl-st-sent', 'Send in Bulk': 'pl-st-bulk', 'Send Test': 'pl-st-bulk', 'Hold': 'pl-st-hold', 'Paid': 'pl-st-paid' }[s] || '');
 // Which view a pledge belongs to. "Open" = still in the query, something due this fiscal year, not marked Paid.
 function plViewOf(p, openCount) {
   if (p.status === 'Paid' || !p.in_query) return 'paid';
+  if (p.auto_pay) return 'auto';   // charged automatically (EFT? = Yes in RE): shown, never reminded
   if (!(Number(p.due_fy) > 0)) return 'nodue';
   return openCount[p.constituent_system_id] > 1 ? 'multi' : 'review';
 }
@@ -1083,7 +1084,7 @@ function plStatusBox(refresh, sending) {
   let line = `Fiscal year <b>${esc(PL.fy ? PL.fy.label : '')}</b> · query ${esc(PL.queryId || '')} · emails from <b>${esc(PL.from || '')}</b>`;
   if (!PL.emailOn) line += ' · <span class="pill bad">Email off</span> RESEND_API_KEY is not set';
   if (r.state === 'running') line += ' · <span class="pill run">Refreshing…</span>';
-  else if (r.state === 'done') line += ` · last refresh ${esc(plDate(r.finished))} ${esc(new Date(r.finished).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }))}: ${r.pledges} pledges, ${r.added} new, ${r.paid} marked paid${r.reopened ? ', ' + r.reopened + ' reopened' : ''}`;
+  else if (r.state === 'done') line += ` · last refresh ${esc(plDate(r.finished))} ${esc(new Date(r.finished).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }))}: ${r.pledges} pledges${r.auto_pay != null ? ' (' + r.auto_pay + ' auto-pay)' : ''}, ${r.added} new, ${r.paid} marked paid${r.reopened ? ', ' + r.reopened + ' reopened' : ''}${(r.warnings || []).map(w => '<div style="color:var(--red);margin-top:4px"><b>' + esc(w) + '</b></div>').join('')}`;
   else if (r.state === 'error') line += ` · <span class="pill bad">Refresh failed</span> ${esc(r.error)}`;
   line += '<br>' + PL_SCHED_TEXT(PL.schedule) + (PL.lastAuto ? ` Last automatic refresh ${esc(agoText(PL.lastAuto.at))}${PL.lastAuto.ok ? '.' : ': <b style="color:var(--red)">failed</b>.'}` : '');
   if (s.state === 'running') line += ` · <span class="pill run">Sending ${s.sent + s.failed} of ${s.total}…</span>`;
@@ -1106,11 +1107,11 @@ function plWatch() {
 }
 function renderPledges() {
   const openCount = {};
-  for (const p of PL.items) if (p.in_query && p.status !== 'Paid' && Number(p.due_fy) > 0) openCount[p.constituent_system_id] = (openCount[p.constituent_system_id] || 0) + 1;
+  for (const p of PL.items) if (p.in_query && !p.auto_pay && p.status !== 'Paid' && Number(p.due_fy) > 0) openCount[p.constituent_system_id] = (openCount[p.constituent_system_id] || 0) + 1;
   const counts = {}; for (const p of PL.items) { const v = plViewOf(p, openCount); counts[v] = (counts[v] || 0) + 1; } counts.all = PL.items.length;
   $('pl-views').innerHTML = PL_VIEWS.map(([k, l]) => `<label><input type="radio" name="pl-view" value="${k}"${PL.view === k ? ' checked' : ''}> ${l} <span class="hint">${counts[k] || 0}</span></label>`).join('');
-  $('pl-test').textContent = `Send test to me (${new Set(PL.items.filter(p => p.status === 'Send Test' && p.in_query).map(p => p.constituent_system_id)).size})`;
-  $('pl-send').textContent = `Review & send… (${new Set(PL.items.filter(p => p.status === 'Send in Bulk' && p.in_query).map(p => p.constituent_system_id)).size} people)`;
+  $('pl-test').textContent = `Send test to me (${new Set(PL.items.filter(p => p.status === 'Send Test' && p.in_query && !p.auto_pay).map(p => p.constituent_system_id)).size})`;
+  $('pl-send').textContent = `Review & send… (${new Set(PL.items.filter(p => p.status === 'Send in Bulk' && p.in_query && !p.auto_pay).map(p => p.constituent_system_id)).size} people)`;
   $('pl-oneoff').textContent = `Log one-off sends in RE (${PL.items.filter(p => p.status === 'Sent One Off' && p.in_query && !p.sent_at).length})`;
   const q = $('pl-search').value.trim().toLowerCase(), fs = $('pl-filter-status').value;
   let rows = PL.items.filter(p => (PL.view === 'all' || plViewOf(p, openCount) === PL.view) && (!fs || p.status === fs) &&
@@ -1129,7 +1130,7 @@ function renderPledges() {
       return `<tr class="${firstOfPerson ? 'pl-first' : ''}${!p.in_query ? ' gt-dim' : ''}" data-id="${esc(p.gift_id)}">
         <td><input type="checkbox" class="pl-ck" data-id="${esc(p.gift_id)}"${PL.checked.has(p.gift_id) ? ' checked' : ''} aria-label="Check pledge ${esc(p.gift_id)}"></td>
         <td>${firstOfPerson ? `<a href="#" class="nm pl-open" data-cid="${esc(p.constituent_system_id)}" title="See pledge details">${esc(p.name)}</a><div class="sub">${esc(p.primary_code || '')} · RE ${esc(p.constituent_id || '')} · Dear ${esc(p.salutation || '')}</div><div class="sub">${email}</div>` : '<div class="sub">same donor</div>'}</td>
-        <td>${esc(p.fund || p.campaign || '')}<div class="sub">Gift ${esc(p.gift_id)}${p.appeal ? ' · ' + esc(p.appeal) : ''}${p.fundraiser ? ' · ' + esc(p.fundraiser) : ''}</div></td>
+        <td>${esc(p.fund || p.campaign || '')}${p.auto_pay ? ' <span class="pill ok" title="Charged automatically (EFT). Never gets a reminder.">Auto-pay</span>' : ''}<div class="sub">Gift ${esc(p.gift_id)}${p.appeal ? ' · ' + esc(p.appeal) : ''}${p.fundraiser ? ' · ' + esc(p.fundraiser) : ''}</div></td>
         <td class="num"><div class="amt">${plMoney(p.amount)}</div></td>
         <td class="num"><div class="amt">${plMoney(p.balance)}</div></td>
         <td class="num"><div class="amt">${plMoney(p.due_fy)}</div></td>
@@ -1229,7 +1230,7 @@ async function plDetails(cid) {
     return `<div class="pd-pledge">
       <div class="pd-top"><div><div class="pd-fund">${esc(p.fund || p.campaign || 'Pledge')}</div><div class="hint">Gift ${esc(p.gift_id)}${p.gift_date ? ' · pledged ' + esc(plDate(p.gift_date)) : ''}${link ? ` · <a href="${esc(link)}" target="_blank" rel="noopener">open in RE ↗</a>` : ''}</div></div>
         <div><span class="pill ${p.status === 'Sent' ? 'ok' : p.status === 'Hold' ? 'warn' : 'idle'}">${esc(p.status)}</span></div></div>
-      <dl class="pd-kv">${kv('Pledge', plMoney(p.amount))}${kv('Balance', plMoney(p.balance))}${kv('Due this FY', '<b>' + plMoney(p.due_fy) + '</b>')}${kv('Frequency', esc(p.frequency || ''))}
+      <dl class="pd-kv">${p.auto_pay ? kv('Payments', '<b>Automatic (EFT)</b> · never gets a reminder') : ''}${kv('Pledge', plMoney(p.amount))}${kv('Balance', plMoney(p.balance))}${kv('Due this FY', '<b>' + plMoney(p.due_fy) + '</b>')}${kv('Frequency', esc(p.frequency || ''))}
         ${kv('Campaign', esc(p.campaign || ''))}${kv('Appeal', esc(p.appeal || ''))}${kv('Fundraiser', esc(p.fundraiser || ''))}${kv('Reference', esc(p.reference || ''))}
         ${kv('Reminder sent', p.sent_at ? esc(plDate(p.sent_at)) + ' by ' + esc(String(p.sent_by || '').split('@')[0]) + (p.action_logged_at ? ' · logged in RE' : ' · <span style="color:var(--red)">not logged in RE</span>') : '')}${kv('Notes', esc(p.notes || ''))}
         ${!p.in_query ? kv('In RE', 'No longer in the pledge query (usually paid in full)') : ''}</dl>

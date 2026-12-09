@@ -72,6 +72,7 @@ const COLS = {
   informal: ['informalsalutationsalutationtext', 'informalsalutation'], alum_addressee: ['alumniaddresseesalutationtext', 'alumniaddressee'],
   alum_salutation: ['alumnisalutationsalutationtext', 'alumnisalutation'], email1: ['email1number', 'email1'], email2: ['email2number', 'email2'],
   address: ['preferredaddress'], fundraiser: ['fundraisername'],
+  eft: ['eft', 'gifteft', 'eftpledge'],   // "EFT?" = Yes: the pledge is charged automatically, so it never gets a reminder
 };
 const REQUIRED = ['re_id', 'gift_id', 'inst_date', 'inst_balance'];
 const REQUIRED_LABEL = { re_id: 'Constituent System Record ID', gift_id: 'Gift ID', inst_date: 'Installment Date Due', inst_balance: 'Installment Balance' };
@@ -101,6 +102,7 @@ function foldRows(rows, fy) {
       gifts.set(id, g);
     }
     const code = get(r, 'code'); if (code) g._codes.add(code);
+    if (/^(y|yes|true|1)$/i.test(get(r, 'eft'))) g._eft = true;
     const d = isoDate(get(r, 'inst_date'));
     if (d) { const inst = { date: d, amount: money(get(r, 'inst_amount')), balance: money(get(r, 'inst_balance')) }; g._inst.set(`${inst.date}|${inst.amount}|${inst.balance}`, inst); }
     // A blank on one row (e.g. no fundraiser) can be filled from another row of the same gift.
@@ -124,8 +126,11 @@ function foldRows(rows, fy) {
       due_fy: Math.round(fyInst.reduce((s, i) => s + i.balance, 0) * 100) / 100,
       next_due_date: next ? next.date : null, next_due_amount: next ? next.balance : null,
       frequency: g.frequency, campaign: g.campaign, fund: g.fund, appeal: g.appeal, reference: g.reference, installments,
+      auto_pay: !!g._eft,
     });
   }
+  // Without the EFT? column every automatic pledge would look like one that needs a reminder: say so loudly.
+  out.warnings = cols.eft ? [] : ['Query 15639 has no "EFT?" column, so automatic (EFT) pledges cannot be told apart. Add it back in RE.'];
   return out;
 }
 
@@ -234,6 +239,7 @@ function scheduleSlot(et, mode) {
 module.exports = function mountPledges(app, { supabase, requireAdmin, skyRequest }) {
   const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
   const queryId = () => parseInt(process.env.GD_PLEDGE_QUERY_ID || '15639', 10);
+  const noAutoPayColumn = err => err && /auto_pay/.test(err.message || '') && (err.code === '42703' || err.code === 'PGRST204' || /column/i.test(err.message || ''));
   const missingTable = err => err && (err.code === '42P01' || err.code === 'PGRST205' || /gd_pledge/.test(err.message || ''));
   const who = req => (req.user && req.user.email) || 'admin';
   const label = (source, fn) => require('./sky-usage').withSource(source, fn);
@@ -281,8 +287,16 @@ module.exports = function mountPledges(app, { supabase, requireAdmin, skyRequest
         else if (p.due_fy > 0 && cur.status === 'Paid' && cur.paid_auto) { row.status = 'Awaiting Status'; row.paid_auto = false; reopened++; }
         return row;
       });
-      for (let i = 0; i < upserts.length; i += 200) {
-        const { error } = await supabase.from('gd_pledges').upsert(upserts.slice(i, i + 200), { onConflict: 'gift_id' });
+      const warnings = [...(pledges.warnings || [])];
+      let rowsOut = upserts;
+      for (let i = 0; i < rowsOut.length; i += 200) {
+        let { error } = await supabase.from('gd_pledges').upsert(rowsOut.slice(i, i + 200), { onConflict: 'gift_id' });
+        // Before sql/gd-34 is run the table has no auto_pay column: save everything else, and sending stays blocked.
+        if (error && noAutoPayColumn(error)) {
+          rowsOut = rowsOut.map(({ auto_pay, ...rest }) => rest);
+          warnings.push('Run sql/gd-34-pledge-auto-pay.sql in Supabase: until then automatic (EFT) pledges are not marked, and sending is blocked.');
+          ({ error } = await supabase.from('gd_pledges').upsert(rowsOut.slice(i, i + 200), { onConflict: 'gift_id' }));
+        }
         if (error) throw error;
       }
       for (const v of vanished) {
@@ -291,7 +305,7 @@ module.exports = function mountPledges(app, { supabase, requireAdmin, skyRequest
         const { error } = await supabase.from('gd_pledges').update(upd).eq('gift_id', v.gift_id);
         if (error) throw error;
       }
-      refresh = { state: 'done', finished: now, by, seconds: Math.round((Date.now() - t0) / 1000), rows: rows.length, pledges: pledges.length, added, paid: paidNow + vanished.length, reopened, fy: fy.label };
+      refresh = { state: 'done', finished: now, by, seconds: Math.round((Date.now() - t0) / 1000), rows: rows.length, pledges: pledges.length, auto_pay: pledges.filter(p => p.auto_pay).length, added, paid: paidNow + vanished.length, reopened, fy: fy.label, warnings };
       console.log('[pledges] refresh', JSON.stringify(refresh));
     } catch (err) {
       refresh = { state: 'error', finished: new Date().toISOString(), by, error: missingTable(err) ? 'Run sql/gd-33-pledge-reminders.sql in Supabase first.' : (err.message || String(err)) };
@@ -307,10 +321,14 @@ module.exports = function mountPledges(app, { supabase, requireAdmin, skyRequest
       direction: 'Outbound', summary: subject, description: `Pledge reminder email sent for ${giftIds.length} pledge(s). Gift ID(s): ${giftIds.join(', ')}` } });
   }
 
-  async function loadByStatus(status) {
+  // Pledges with this status that can be reminded. Automatic (EFT) pledges are always left out; if the auto_pay
+  // column doesn't exist yet (sql/gd-34 not run) nothing is returned for real sends, so no auto-pay donor gets an email.
+  async function loadByStatus(status, { test = false } = {}) {
     const { data, error } = await supabase.from('gd_pledges').select('*').eq('status', status).eq('in_query', true);
     if (error) throw error;
-    return data || [];
+    const rows = data || [];
+    if (rows.length && !('auto_pay' in rows[0]) && !test) throw new Error('Run sql/gd-34-pledge-auto-pay.sql in Supabase first (then refresh), so automatic (EFT) pledges are left out of reminders.');
+    return rows.filter(p => !p.auto_pay);
   }
 
   // ── Routes ──────────────────────────────────────────────────────────────────
@@ -352,7 +370,7 @@ module.exports = function mountPledges(app, { supabase, requireAdmin, skyRequest
   app.post('/api/admin/gd/pledges/preview', requireAdmin, async (req, res) => {
     try {
       const mode = req.body && req.body.mode === 'test' ? 'test' : 'bulk';
-      const pledges = await loadByStatus(mode === 'test' ? 'Send Test' : 'Send in Bulk');
+      const pledges = await loadByStatus(mode === 'test' ? 'Send Test' : 'Send in Bulk', { test: mode === 'test' });
       const out = buildEmails(pledges, fiscalYear());
       if (mode === 'test') out.emails.forEach(e => { e.real_to = e.to; e.real_cc = e.cc; e.to = who(req); e.cc = null; e.subject = '[TEST] ' + e.subject; });
       res.json({ mode, ...out });
@@ -369,7 +387,7 @@ module.exports = function mountPledges(app, { supabase, requireAdmin, skyRequest
     const asked = Array.isArray(req.body && req.body.emails) ? req.body.emails.slice(0, 1000) : [];
     if (!asked.length) return res.status(400).json({ error: 'No emails to send.' });
     let pledges;
-    try { pledges = await loadByStatus(mode === 'test' ? 'Send Test' : 'Send in Bulk'); } catch (err) { return res.status(500).json({ error: err.message }); }
+    try { pledges = await loadByStatus(mode === 'test' ? 'Send Test' : 'Send in Bulk', { test: mode === 'test' }); } catch (err) { return res.status(500).json({ error: err.message }); }
     const fy = fiscalYear(), byGift = new Map(pledges.map(p => [p.gift_id, p]));
     const jobs = [];
     for (const a of asked) {
