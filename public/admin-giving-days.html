@@ -101,7 +101,7 @@
 
     /* Audiences */
     /* One page width for every tab so the menu never jumps; the narrower tabs keep their content at a readable width, left-aligned under the menu. */
-    .panel:not(#panel-audiences):not(#panel-constituents):not(#panel-gifts):not(#panel-form):not(#panel-pledges) { max-width: 980px; }
+    .panel:not(#panel-audiences):not(#panel-constituents):not(#panel-form):not(.ledger) { max-width: 980px; }
     body:has(#panel-gifts.active) main, body:has(#panel-pledges.active) main { max-width: 2000px; }
     .pldlg-body { display: grid; grid-template-columns: 260px 1fr; gap: 0; height: min(640px, calc(100vh - 170px)); }
     .pldlg-list { border-right: 1px solid var(--line); overflow: auto; }
@@ -417,6 +417,14 @@
     .lg-ug .nm { font-size: 15px; } .lg-ug .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
     .lg-ug input[type=text] { width: 240px; padding: 6px 8px; font-size: 13px; }
     .lg .tg-dim { color: #b0b0b0; }
+    /* Monthly gifts: the Raiser's Edge step sits in the row */
+    .lg .go-sm { background: var(--navy); color: #fff; border: 0; padding: 6px 12px; font-weight: 700; font-size: 13px; } .lg .go-sm:hover { background: var(--navy-2); }
+    .lg .go-sm:disabled { opacity: .5; }
+    .lg .mo-act { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    .lg .mo-act input { width: 120px; border: 0; border-bottom: 1px solid #c9c6be; border-radius: 0; padding: 4px 0; font-size: 13.5px; background: transparent; }
+    .lg .mo-act input:focus { outline: 0; border-bottom-color: var(--navy); }
+    .lg .st-send { color: var(--navy); font-weight: 700; background: linear-gradient(transparent 60%, #FBE98A 60%); }
+    .lg .st-done { color: var(--green); } .lg .st-wait { color: var(--gold); font-weight: 600; } .lg .st-bad { color: var(--red); font-weight: 600; }
     @media (max-width: 820px) {
       .panel.ledger h2.lg-h1 { font-size: 30px; } .lg-say { font-size: 16px; }
       .lg-top { flex-direction: column; align-items: stretch; gap: 16px; }
@@ -438,6 +446,10 @@
       #g-list td.stc { grid-column: 2; display: flex; gap: 5px; font-size: 12.5px; color: #7a7a7a; margin-top: 2px; } #g-list td.stc .sm { margin: 0; } #g-list td.stc .sm::before { content: '· '; }
       #g-list td.inre { grid-column: 3; grid-row: 3; text-align: right; margin-top: 2px; } #g-list td.inre .sm { margin: 0; }
       .lg-ug input[type=text] { width: 100%; }
+      #mo-list table.lg tr { grid-template-columns: 1fr auto; } #mo-list td.who { grid-column: 1; }
+      #mo-list td.amtc { grid-column: 2; grid-row: 1; } #mo-list td.dt { grid-column: 1 / 3; grid-row: 2; font-size: 12.5px; color: #7a7a7a; }
+      #mo-list td.dt .sm { display: inline; } #mo-list td.dt .sm::before { content: ' · '; }
+      #mo-list td.stc { grid-column: 1 / 3; grid-row: 3; } #mo-list td.act { grid-column: 1 / 3; grid-row: 4; margin-top: 8px; } #mo-list td.act:empty { display: none; }
       .lg-bulk { left: 50%; bottom: 68px; width: calc(100% - 24px); justify-content: space-between; gap: 10px; padding: 10px 12px; }
     }
   </style>
@@ -560,13 +572,25 @@
       </div>
     </section>
 
-    <section class="panel" id="panel-monthly">
-      <div class="head-row">
-        <div><h2>Monthly gifts</h2><p class="hint" id="mo-hint">Monthly gifts chosen on the Trinity Fund page. The first payment is an ordinary gift (Gifts tab, imported to RE with the others). Here you create the recurring gift in Raiser's Edge for the rest; RE and Blackbaud then charge the card each month.</p></div>
-        <div><button class="btn small ghost" id="mo-refresh">↻ Refresh</button></div>
+    <section class="panel ledger" id="panel-monthly">
+      <div class="lg-top">
+        <div><div class="lg-eyebrow">Money in</div><h2 class="lg-h1">Monthly gifts</h2><p class="lg-say" id="mo-say">Loading…</p></div>
+        <div class="lg-act">
+          <button class="lg-link" id="mo-refresh">Refresh</button>
+          <details class="lg-more" id="mo-menu"><summary class="lg-link">How this works</summary>
+            <div class="lg-menu" style="min-width:320px">
+              <p style="border:0;margin:0">Donors choose Monthly on the Trinity Fund page. Their first payment is an ordinary gift (on the Gifts page, imported to RE with the others). Here you create the recurring gift in Raiser's Edge for the rest; RE and Blackbaud then charge the card each month.</p>
+            </div></details>
+        </div>
       </div>
-      <div id="mo-status" style="margin-bottom:14px"></div>
+      <div id="mo-status"></div>
+      <div class="lg-figs" id="mo-figs"></div>
+      <div class="lg-tools">
+        <div class="lg-tabs" id="mo-views" role="tablist" aria-label="Which monthly gifts to show"></div>
+        <input type="search" class="lg-find" id="mo-search" placeholder="Search name, email or RE ID" aria-label="Search monthly gifts">
+      </div>
       <div id="mo-list"></div>
+      <p class="lg-foot" id="mo-foot"></p>
     </section>
 
     <section class="panel ledger" id="panel-pledges">
@@ -1497,43 +1521,76 @@ $('pl-send').onclick = () => plOpen('bulk');
 $('pl-test').onclick = () => plOpen('test');
 
 // ── Monthly gifts (recurring) ──
-const MO_STATUS = { needs_review: ['Needs RE ID', 'warn'], ready: ['Ready to create', 'ok'], creating: ['Creating…', 'run'], created: ['Created in RE', 'ok'], check_in_re: ['Check RE first', 'bad'],
-  failed: ['Could not create', 'bad'], cancelled: ['Cancelled', 'idle'], no_token: ['No saved card', 'bad'], test: ['Test gift', 'idle'] };
+const MO_STATUS = { needs_review: ['Needs RE ID', 'st-wait'], ready: ['Ready to create', 'st-send'], creating: ['Creating…', ''], created: ['In RE', 'st-done'], check_in_re: ['Check RE first', 'st-bad'],
+  failed: ['Could not create', 'st-bad'], cancelled: ['Cancelled', 'tg-dim'], no_token: ['No saved card', 'st-bad'], test: ['Test gift', 'tg-dim'] };
 const moMoney = n => '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-let moItems = [];
+const moAmt = n => '$' + (Number(n) % 1 ? Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : Math.round(Number(n)).toLocaleString('en-US'));
+// A gift needs a person when it isn't in RE yet, RE needs checking, the card is missing, or the first payment isn't recorded.
+const moNeeds = r => ['ready', 'needs_review', 'failed', 'check_in_re', 'no_token'].includes(r.status) || (r.status === 'created' && r.re_gift_id && r.first_payment_in_re === false);
+const moViewOf = r => moNeeds(r) ? 'needs' : r.status === 'created' ? 'live' : r.status === 'cancelled' || r.status === 'test' ? 'closed' : 'other';
+const MO_VIEWS = [['needs', 'Needs you'], ['live', 'In RE'], ['closed', 'Cancelled and test'], ['all', 'All']];
+let moItems = [], moView = null, moSort = { k: 'made', dir: -1 };
+const MO_SORT = { name: r => [r.last_name, r.first_name].filter(Boolean).join(' ').toLowerCase(), amount: r => Number(r.amount || 0), made: r => r.created_at || '', status: r => (MO_STATUS[r.status] || [r.status])[0] };
+const moTh = (k, label, cls = '') => `<th class="${cls}" aria-sort="${moSort.k === k ? (moSort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button class="lg-sort" data-k="${k}">${label}</button></th>`;
 async function loadMonthly() {
   try {
     const j = await api('GET', '/api/admin/gd/recurring');
     moItems = j.items || [];
-    $('mo-status').innerHTML = (j.needs_sql ? '<div class="empty" style="padding:14px;text-align:left">Run <b>sql/gd-28-recurring.sql</b> in Supabase first. It adds the table monthly gifts are stored in.</div>' : '') +
-      `<div class="empty" style="padding:12px 16px;text-align:left"><span class="pill ${j.enabled ? 'ok' : 'idle'}">${j.enabled ? 'On' : 'Off'}</span> The Monthly choice on the public Trinity Fund form is <b>${j.enabled ? 'on' : 'off'}</b> (the <code>GD_RECURRING</code> setting on Render). ${j.auto ? 'Gifts from donors we can match to RE are created in RE automatically (<code>GD_RECURRING_AUTO</code>).' : 'Nothing is created in RE until you click the button on a row.'}</div>`;
+    if (moView === null) moView = moItems.some(moNeeds) ? 'needs' : 'all';
+    $('mo-status').innerHTML = (j.needs_sql ? '<div class="lg-alert bad">Run <b>sql/gd-28-recurring.sql</b> in Supabase first. It adds the table monthly gifts are stored in.</div>' : '')
+      + (j.enabled ? '' : '<div class="lg-alert">The Monthly choice on the Trinity Fund form is <b>off</b> (the GD_RECURRING setting on Render), so no new monthly gifts can come in.</div>');
+    $('mo-foot').innerHTML = `The Monthly choice on the Trinity Fund form is ${j.enabled ? 'on' : 'off'} (GD_RECURRING). ${j.auto ? 'Gifts from donors we can match to RE are created in RE automatically (GD_RECURRING_AUTO).' : 'Nothing is created in RE until you click Create in RE on a row.'}`;
     renderMonthly();
-  } catch (e) { $('mo-list').innerHTML = `<div class="empty">Could not load monthly gifts: ${esc(e.message)}</div>`; }
+  } catch (e) { $('mo-list').innerHTML = `<div class="lg-empty">Could not load monthly gifts: ${esc(e.message)}</div>`; }
 }
 function renderMonthly() {
-  const el = $('mo-list');
-  if (!moItems.length) { el.innerHTML = '<div class="empty">No monthly gifts yet.</div>'; return; }
-  el.innerHTML = '<div class="table-wrap"><table class="tbl"><thead><tr><th>Made</th><th>Donor</th><th>Amount</th><th>Next payment</th><th>Status</th><th>Raiser\'s Edge</th></tr></thead><tbody>' + moItems.map((r, i) => {
-    const [word, cls] = MO_STATUS[r.status] || [r.status, 'idle'];
-    const name = esc([r.first_name, r.last_name].filter(Boolean).join(' ') || '(no name)');
+  const el = $('mo-list'), plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  const counts = { all: moItems.length }; for (const r of moItems) { const v = moViewOf(r); counts[v] = (counts[v] || 0) + 1; }
+  const live = moItems.filter(r => r.status === 'created'), perMonth = live.reduce((t, r) => t + Number(r.amount || 0), 0);
+  $('mo-say').innerHTML = counts.needs ? `<mark>${plural(counts.needs, 'monthly gift needs', 'monthly gifts need')}</mark> you before ${counts.needs === 1 ? 'it is' : 'they are'} set up in Raiser's Edge.`
+    : moItems.length ? 'Nothing needs you. Every monthly gift is set up in Raiser\'s Edge.' : 'No monthly gifts yet.';
+  $('mo-figs').innerHTML = `<div class="lg-fig"><div class="n">${live.length}</div><div class="l">Monthly donors in RE</div></div>
+    <div class="lg-fig"><div class="n">${moAmt(Math.round(perMonth))}</div><div class="l">A month</div></div>
+    <div class="lg-fig"><div class="n">${perMonth * 12 >= 1e4 ? plShort(perMonth * 12) : moAmt(Math.round(perMonth * 12))}</div><div class="l">A year at that rate</div></div>
+    <div class="lg-fig"><div class="n">${counts.needs || 0}</div><div class="l">Need you</div></div>`;
+  $('mo-views').innerHTML = MO_VIEWS.filter(([k]) => k === 'all' || k === moView || counts[k]).map(([k, l]) => `<button role="tab" data-v="${k}" aria-selected="${moView === k}">${l}<b>${counts[k] || 0}</b></button>`).join('');
+  if (!moItems.length) { el.innerHTML = '<div class="lg-empty">No monthly gifts yet.</div>'; return; }
+  const q = ($('mo-search').value || '').trim().toLowerCase();
+  const rows = moItems.map((r, i) => ({ r, i })).filter(({ r }) => (moView === 'all' || moViewOf(r) === moView) && (!q || [r.first_name, r.last_name, r.email, r.constituent_id].some(v => String(v || '').toLowerCase().includes(q))));
+  const key = MO_SORT[moSort.k], cmp = (x, y) => typeof x === 'number' ? x - y : String(x).localeCompare(String(y));
+  rows.sort((a, b) => moSort.dir * cmp(key(a.r), key(b.r)) || String(b.r.created_at).localeCompare(String(a.r.created_at)));
+  if (!rows.length) { el.innerHTML = '<div class="lg-empty">Nothing here.</div>'; return; }
+  const day = d => new Date(d.length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  el.innerHTML = `<table class="lg"><thead><tr>${moTh('name', 'Donor')}${moTh('amount', 'Monthly', 'r')}${moTh('made', 'Started')}${moTh('status', 'Status')}<th>Raiser's Edge</th></tr></thead><tbody>` + rows.map(({ r, i }) => {
+    const [word, cls] = MO_STATUS[r.status] || [r.status, ''];
+    const lookup = 'TFREC-' + esc(String(r.id).slice(0, 8).toUpperCase());
     let act = '';
     if (r.status === 'ready' || r.status === 'needs_review' || r.status === 'failed') {
-      act = `<input type="text" inputmode="numeric" class="mo-re" data-i="${i}" value="${esc(r.constituent_id || '')}" placeholder="RE ID, e.g. 12345" aria-label="Raiser's Edge ID" style="width:130px;padding:5px 8px;border:1px solid #cfcac0;border-radius:6px"> <button class="btn small mo-create" data-i="${i}">Create in RE</button> <button class="btn small danger mo-cancel" data-i="${i}">Cancel</button>`;
+      act = `<div class="mo-act"><input type="text" inputmode="numeric" class="mo-re" data-i="${i}" value="${esc(r.constituent_id || '')}" placeholder="RE ID" aria-label="Raiser's Edge ID for ${esc(r.first_name || '')} ${esc(r.last_name || '')}"><button class="go-sm mo-create" data-i="${i}">Create in RE</button><button class="lg-link bad mo-cancel" data-i="${i}">Cancel</button></div>`;
     } else if (r.status === 'check_in_re') {
-      act = `Look in RE for lookup ID <b>TFREC-${esc(String(r.id).slice(0, 8).toUpperCase())}</b>. <button class="btn small mo-found" data-i="${i}">It is in RE</button> <button class="btn small ghost mo-retry" data-i="${i}">It is not: try again</button>`;
+      act = `<div class="sm" style="margin:0 0 6px">Look in RE for lookup ID <b>${lookup}</b>.</div><div class="mo-act"><button class="go-sm mo-found" data-i="${i}">It is in RE</button><button class="lg-link mo-retry" data-i="${i}">It isn't: try again</button></div>`;
     } else if (r.status === 'created') {
-      act = r.re_gift_id ? 'RE gift ' + esc(r.re_gift_id) : 'Created (find it by lookup ID TFREC-' + esc(String(r.id).slice(0, 8).toUpperCase()) + ')';
-      if (r.re_gift_id && r.first_payment_in_re === false) act += `<div style="margin-top:6px"><button class="btn small mo-first" data-i="${i}">Record first payment in RE</button></div>`;
-      else if (r.first_payment_in_re === true) act += '<div class="hint">First payment is in RE</div>';
-    }
-    else if (r.status === 'no_token') act = '<button class="btn small danger mo-cancel" data-i="' + i + '">Mark handled</button>';
-    return `<tr class="row${i % 2 ? ' alt' : ''}"><td>${esc(new Date(r.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }))}</td>
-      <td><b>${name}</b><div class="hint">${esc(r.email || '')}${r.constituent_id ? ' · RE ' + esc(r.constituent_id) : ''}</div></td>
-      <td>${moMoney(r.amount)} monthly</td><td>${esc(r.start_date)}</td>
-      <td><span class="pill ${cls}">${word}</span>${r.note ? `<div class="hint" style="max-width:280px">${esc(r.note)}</div>` : ''}</td><td>${act}</td></tr>`;
-  }).join('') + '</tbody></table></div>';
+      act = r.re_gift_id && r.first_payment_in_re === false ? `<div class="mo-act"><button class="go-sm mo-first" data-i="${i}">Record first payment in RE</button></div>`
+        : `<span class="sm">${r.re_gift_id ? 'Gift ' + esc(r.re_gift_id) : 'Lookup ID ' + lookup}${r.first_payment_in_re === true ? ' · first payment in RE' : ''}</span>`;
+    } else if (r.status === 'no_token') act = `<div class="mo-act"><button class="lg-link bad mo-cancel" data-i="${i}">Mark handled</button></div>`;
+    const name = [r.first_name, r.last_name].filter(Boolean).join(' ') || '(no name)';
+    return `<tr class="${r.status === 'cancelled' || r.status === 'test' ? 'dim' : ''}">
+      <td class="who"><span class="nm">${esc(name)}</span><div class="sm">${esc(r.email || '')}${r.constituent_id ? ' · RE ' + esc(r.constituent_id) : ''}</div></td>
+      <td class="r amtc"><span class="amt">${moAmt(r.amount)}</span></td>
+      <td class="dt">${esc(day(r.start_date || r.created_at))}<div class="sm">made ${esc(day(r.created_at))}</div></td>
+      <td class="stc"><span class="${cls}">${esc(word)}</span>${r.note ? `<div class="sm" style="max-width:260px">${esc(r.note)}</div>` : ''}</td>
+      <td class="act">${act}</td></tr>`;
+  }).join('') + '</tbody></table>';
 }
 $('mo-refresh').onclick = () => loadMonthly();
+document.addEventListener('click', e => { if (!e.target.closest('#mo-menu')) $('mo-menu').open = false; });
+$('mo-views').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; moView = b.dataset.v; renderMonthly(); });
+$('mo-search').addEventListener('input', () => renderMonthly());
+$('mo-list').addEventListener('click', e => {
+  const b = e.target.closest('.lg-sort'); if (!b) return;
+  const k = b.dataset.k; moSort = moSort.k === k ? { k, dir: -moSort.dir } : { k, dir: k === 'name' || k === 'status' ? 1 : -1 };
+  renderMonthly(); document.querySelector(`#mo-list .lg-sort[data-k="${k}"]`).focus();
+});
 $('mo-list').addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.dataset.i === undefined) return;
   const r = moItems[+b.dataset.i]; if (!r) return;
