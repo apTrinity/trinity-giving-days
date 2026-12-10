@@ -417,6 +417,10 @@
     .lg-ug .nm { font-size: 15px; } .lg-ug .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
     .lg-ug input[type=text] { width: 240px; padding: 6px 8px; font-size: 13px; }
     .lg .tg-dim { color: #b0b0b0; }
+    .lg .gr-m { display: none; }
+    .lg-pager { display: flex; gap: 18px; align-items: center; font-size: 13px; color: var(--mute); margin-top: 14px; } .lg-pager .spacer { flex: 1; }
+    .lg-pager .lg-link:disabled { opacity: .35; cursor: default; border-bottom-color: transparent; }
+    .lg-drawer .dd-names { display: grid; grid-template-columns: 140px 1fr; gap: 5px 14px; font-size: 13.5px; } .lg-drawer .dd-names dt { color: #7a7a7a; } .lg-drawer .dd-names dd { margin: 0; }
     /* Monthly gifts: the Raiser's Edge step sits in the row */
     .lg .go-sm { background: var(--navy); color: #fff; border: 0; padding: 6px 12px; font-weight: 700; font-size: 13px; } .lg .go-sm:hover { background: var(--navy-2); }
     .lg .go-sm:disabled { opacity: .5; }
@@ -446,6 +450,10 @@
       #g-list td.stc { grid-column: 2; display: flex; gap: 5px; font-size: 12.5px; color: #7a7a7a; margin-top: 2px; } #g-list td.stc .sm { margin: 0; } #g-list td.stc .sm::before { content: '· '; }
       #g-list td.inre { grid-column: 3; grid-row: 3; text-align: right; margin-top: 2px; } #g-list td.inre .sm { margin: 0; }
       .lg-ug input[type=text] { width: 100%; }
+      #d-list table.lg tr { grid-template-columns: 1fr auto; } #d-list td.who { grid-column: 1; } #d-list td.amtc { grid-column: 2; grid-row: 1; }
+      #d-list td.hh, #d-list td.aff, #d-list td.gr { grid-column: 1 / 3; font-size: 12.5px; color: #7a7a7a; } #d-list td.hh .sm { display: inline; } #d-list td.hh .sm::before { content: ' · '; }
+      #d-list td.stc { grid-column: 1 / 3; grid-row: auto; margin-top: 4px; } #d-list td.gr, #d-list td.hh.solo, #d-list td.who .sm, #d-list .gr-d { display: none; } #d-list .gr-m { display: inline; }
+      .lg-pager { flex-wrap: wrap; gap: 12px; }
       #mo-list table.lg tr { grid-template-columns: 1fr auto; } #mo-list td.who { grid-column: 1; }
       #mo-list td.amtc { grid-column: 2; grid-row: 1; } #mo-list td.dt { grid-column: 1 / 3; grid-row: 2; font-size: 12.5px; color: #7a7a7a; }
       #mo-list td.dt .sm { display: inline; } #mo-list td.dt .sm::before { content: ' · '; }
@@ -552,24 +560,20 @@
       </div>
     </section>
 
-    <section class="panel" id="panel-constituents">
-      <div class="head-row"><div><h2>Constituents</h2><p class="hint" id="d-summary">Loading…</p></div></div>
-      <div class="stats-bar">
-        <div class="stat-card"><div class="stat-label">Total donors</div><div class="stat-value" id="cs-total" style="color:var(--green)">—</div><div class="hint" id="cs-total-sub"></div></div>
-        <div class="stat-card"><div class="stat-label">Online</div><div class="stat-value" id="cs-online">—</div><div class="hint">gave on this page</div></div>
-        <div class="stat-card"><div class="stat-label">Offline</div><div class="stat-value" id="cs-offline">—</div><div class="hint">gifts brought in from RE</div></div>
-        <div class="stat-card"><div class="stat-label">Not yet given</div><div class="stat-value" id="cs-notyet">—</div><div class="hint" id="cs-notyet-sub"></div></div>
+    <section class="panel ledger" id="panel-constituents">
+      <div class="lg-top">
+        <div><div class="lg-eyebrow">People</div><h2 class="lg-h1">Constituents</h2><p class="lg-say" id="d-say">Loading…</p></div>
       </div>
-      <div class="controls">
-        <input type="text" id="d-q" placeholder="Search by name, email or RE ID…" autocomplete="off">
-        <select id="d-grade" aria-label="Grade"><option value="">All Grades</option></select>
-        <select id="d-tag" aria-label="Affiliation"><option value="">All Affiliations</option></select>
-        <select id="d-status" aria-label="Status"><option value="">All Families</option><option value="given">Have Given (any)</option><option value="online">Gave Online</option><option value="offline">Gave Offline</option><option value="notyet">Not Yet Given</option><option value="inactive">Not in RE query</option></select>
+      <div class="lg-figs" id="d-figs"></div>
+      <div class="lg-tools">
+        <div class="lg-tabs" id="d-views" role="tablist" aria-label="Which households to show"></div>
+        <select class="lg-st lg-filter" id="d-grade" aria-label="Grade"><option value="">Any grade</option></select>
+        <select class="lg-st lg-filter" id="d-tag" aria-label="Affiliation"><option value="">Any affiliation</option></select>
+        <input type="search" class="lg-find" id="d-q" placeholder="Search name, email or RE ID" autocomplete="off" aria-label="Search constituents">
       </div>
-      <div class="table-wrap">
-        <div class="table-meta"><span id="d-count">Loading…</span><div class="pager"><button class="btn small ghost" id="d-prev">‹ Prev</button><span id="d-page"></span><button class="btn small ghost" id="d-next">Next ›</button></div></div>
-        <div id="d-list"></div>
-      </div>
+      <div id="d-list"></div>
+      <div class="lg-pager"><span id="d-count"></span><span class="spacer"></span><button class="lg-link" id="d-prev">‹ Previous</button><span id="d-page"></span><button class="lg-link" id="d-next">Next ›</button></div>
+      <p class="lg-foot" id="d-summary"></p>
     </section>
 
     <section class="panel ledger" id="panel-monthly">
@@ -933,11 +937,10 @@
   <div class="dlg-foot"><button class="btn small ghost" id="pld-edit">Edit this email</button><span class="hint" id="pld-skipped"></span><span class="spacer"></span><button class="btn ghost" id="pld-cancel">Cancel</button><button class="btn" id="pld-go">Send</button></div>
 </dialog>
 
-<dialog id="ddlg"style="width:min(520px, calc(100vw - 24px))">
-  <div class="dlg-head"><h2 id="dd-title">Constituent</h2><button id="ddlg-x" aria-label="Close">×</button></div>
-  <div class="gf-edit">
-    <div class="hint" id="dd-info"></div>
-    <div class="hint" id="dd-names" style="margin-top:4px"></div>
+<dialog id="ddlg" class="lg-drawer" style="width:min(520px, 100vw)" aria-labelledby="dd-title">
+  <div class="lg-dh"><h2 id="dd-title">Constituent</h2><div class="sm" id="dd-info"></div><button class="lg-x" id="ddlg-x">Close</button></div>
+  <div class="gf-edit lg-db">
+    <dl class="dd-names" id="dd-names"></dl>
     <div class="grid2">
       <div class="field" style="margin:0"><label for="dd-first">First name</label><input type="text" id="dd-first" maxlength="40"></div>
       <div class="field" style="margin:0"><label for="dd-year">Class year</label><input type="number" id="dd-year" min="1900" max="2100" step="1"></div>
@@ -951,7 +954,7 @@
     <div><label>Personal link</label><a id="dd-link" target="_blank" rel="noopener" style="font-size:14px;word-break:break-all"></a></div>
     <div class="err" id="dd-error"></div>
   </div>
-  <div class="dlg-foot"><a class="btn small ghost" id="dd-re" target="_blank" rel="noopener" style="text-decoration:none">Raiser's Edge ↗</a><button class="btn small ghost" id="dd-copy">Copy link</button><span class="spacer"></span><button class="btn ghost" id="dd-cancel">Cancel</button><button class="btn" id="dd-save">Save</button></div>
+  <div class="lg-df"><a class="lg-link" id="dd-re" target="_blank" rel="noopener">Open in RE ↗</a><button class="lg-link" id="dd-copy">Copy link</button><span class="spacer"></span><button class="lg-link" id="dd-cancel">Cancel</button><button class="lg-go" id="dd-save">Save</button></div>
 </dialog>
 
 <dialog id="dlg">
@@ -1906,7 +1909,8 @@ async function restoreDonor() {   // the donor previewed last time, if any
 
 // ── Donors ──
 // Everyone is loaded once, grouped into households (by Raiser's Edge household), then searched, filtered and paged here.
-const DN = { all: [], hh: new Map(), page: 1, size: 50, sort: { col: 'name', dir: 1 }, loaded: false };
+const DN = { all: [], hh: new Map(), page: 1, size: 50, sort: { col: 'name', dir: 1 }, loaded: false, status: '' };
+const DN_VIEWS = [['', 'All'], ['given', 'Have given'], ['online', 'Online'], ['offline', 'Offline'], ['notyet', 'Not yet'], ['inactive', 'Not in RE query']];
 let editingDonor = null, dnTimer;
 const hhName = h => {
   const w = h.members.find(m => m.addressee); if (w) return w.addressee;
@@ -1923,24 +1927,28 @@ async function loadDonors() {
       h.grades = [...new Set(h.members.flatMap(m => m.grades))]; h.name = hhName(h);
     }
     fillFilters(); renderDonors();
-  } catch (e) { $('d-list').innerHTML = `<div class="empty" style="margin:16px">Could not load constituents: ${esc(e.message)}</div>`; $('d-summary').textContent = ''; }
+  } catch (e) { $('d-list').innerHTML = `<div class="lg-empty">Could not load constituents: ${esc(e.message)}</div>`; $('d-summary').textContent = ''; }
 }
 function fillFilters() {
   const g = $('d-grade'), t = $('d-tag'), gv = g.value, tv = t.value;
-  g.innerHTML = '<option value="">All Grades</option>' + GRADES.map(x => `<option value="${x}">${x === 'K' ? 'Kindergarten' : 'Grade ' + x}</option>`).join('');
-  t.innerHTML = '<option value="">All Affiliations</option>' + TAGS.map(x => `<option value="${x.key}">${esc(x.label)}</option>`).join('');
+  g.innerHTML = '<option value="">Any grade</option>' + GRADES.map(x => `<option value="${x}">${x === 'K' ? 'Kindergarten' : 'Grade ' + x}</option>`).join('');
+  t.innerHTML = '<option value="">Any affiliation</option>' + TAGS.map(x => `<option value="${x.key}">${esc(x.label)}</option>`).join('');
   g.value = gv; t.value = tv;
 }
 const gradeRank = x => GRADES.indexOf(x);
 function renderDonors() {
-  const q = $('d-q').value.trim().toLowerCase(), grade = $('d-grade').value, tag = $('d-tag').value, status = $('d-status').value;
-  const live = [...DN.hh.values()].filter(h => status === 'inactive' ? !h.active : h.active);
-  const total = live.length, on = live.filter(h => h.online).length, off = live.filter(h => h.offline).length, given = live.filter(h => h.given).length;
-  $('cs-total').textContent = given.toLocaleString(); $('cs-online').textContent = on.toLocaleString(); $('cs-offline').textContent = off.toLocaleString();
-  $('cs-notyet').textContent = (total - given).toLocaleString();
-  $('cs-total-sub').textContent = (total ? Math.round(given / total * 100) : 0) + '% of ' + total.toLocaleString() + ' households';
-  $('cs-notyet-sub').textContent = 'households';
-  $('d-summary').textContent = `${DN.all.length.toLocaleString()} people. Each has a personal link; the details come from Raiser's Edge.`;
+  const q = $('d-q').value.trim().toLowerCase(), grade = $('d-grade').value, tag = $('d-tag').value, status = DN.status;
+  const active = [...DN.hh.values()].filter(h => h.active), live = status === 'inactive' ? [...DN.hh.values()].filter(h => !h.active) : active;
+  const total = active.length, on = active.filter(h => h.online).length, off = active.filter(h => h.offline).length, given = active.filter(h => h.given).length;
+  const pct = total ? Math.round(given / total * 100) : 0;
+  $('d-say').innerHTML = DN.all.length ? `<mark>${given.toLocaleString()} of ${total.toLocaleString()} households</mark> have given (${pct}%). ${(total - given).toLocaleString()} haven't yet.` : 'No constituents yet.';
+  $('d-figs').innerHTML = `<div class="lg-fig"><div class="n">${given.toLocaleString()}</div><div class="l">Households that have given</div><div class="lg-meter"><i style="width:${pct}%"></i></div></div>
+    <div class="lg-fig"><div class="n">${on.toLocaleString()}</div><div class="l">Gave online</div></div>
+    <div class="lg-fig"><div class="n">${off.toLocaleString()}</div><div class="l">Gave offline (from RE)</div></div>
+    <div class="lg-fig"><div class="n">${(total - given).toLocaleString()}</div><div class="l">Not yet</div></div>`;
+  const vc = { '': total, given, online: on, offline: off, notyet: total - given, inactive: DN.hh.size - total };
+  $('d-views').innerHTML = DN_VIEWS.filter(([k]) => k !== 'inactive' || vc.inactive || status === 'inactive').map(([k, l]) => `<button role="tab" data-v="${k}" aria-selected="${status === k}">${l}<b>${vc[k].toLocaleString()}</b></button>`).join('');
+  $('d-summary').textContent = `${DN.all.length.toLocaleString()} people in ${total.toLocaleString()} households, from Raiser's Edge. Each person has a personal gift link; click a name to see it.`;
   let rows = [];
   for (const h of live) {
     if (status === 'given' && !h.given) continue;
@@ -1948,7 +1956,7 @@ function renderDonors() {
     if (status === 'offline' && !h.offline) continue;
     if (status === 'notyet' && h.given) continue;
     if (grade && !h.grades.includes(grade)) continue;
-    h.members.forEach((m, i) => {
+    h.members.forEach(m => {
       if (tag && !m.tags.includes(tag)) return;
       if (q && !(`${m.first_name} ${m.last_name} ${m.email} ${m.re_id} ${h.name} ${m.addressee}`.toLowerCase().includes(q))) return;
       rows.push({ m, h });
@@ -1966,40 +1974,43 @@ function renderDonors() {
   const pages = Math.max(1, Math.ceil(rows.length / DN.size));
   if (DN.page > pages) DN.page = pages;
   const slice = rows.slice((DN.page - 1) * DN.size, DN.page * DN.size);
-  const filtered = q || grade || tag || (status && status !== 'inactive');
-  $('d-count').textContent = filtered ? `${rows.length.toLocaleString()} people` : `${total.toLocaleString()} households · ${rows.length.toLocaleString()} people`;
-  $('d-page').textContent = `Page ${DN.page} of ${pages}`;
+  $('d-count').textContent = `${rows.length.toLocaleString()} ${rows.length === 1 ? 'person' : 'people'}`;
+  $('d-page').textContent = pages > 1 ? `Page ${DN.page} of ${pages}` : '';
+  $('d-prev').hidden = $('d-next').hidden = pages <= 1;
   $('d-prev').disabled = DN.page <= 1; $('d-next').disabled = DN.page >= pages;
-  if (!DN.all.length) { $('d-list').innerHTML = `<div class="empty" style="margin:16px">No constituents yet. They appear here after the Raiser's Edge sync.</div>`; return; }
-  if (!rows.length) { $('d-list').innerHTML = `<div class="empty" style="margin:16px">No people match your filters.</div>`; return; }
-  const arrow = c => `<span style="color:${DN.sort.col === c ? 'inherit' : '#ccc'};font-size:10px;margin-left:4px">${DN.sort.col === c ? (DN.sort.dir === 1 ? '↑' : '↓') : '⇅'}</span>`;
-  const th = (c, label) => `<th class="sortable" data-sort="${c}">${label}${arrow(c)}</th>`;
-  $('d-list').innerHTML = `<table class="tbl"><thead><tr>${th('name', 'Name')}${th('household', 'Household')}<th>Grade(s)</th><th>Affiliations</th>${th('status', 'Status')}${th('platform', 'Platform gifts')}</tr></thead><tbody>${slice.map(({ m, h }, i) => `<tr class="row${i % 2 ? ' alt' : ''}" data-id="${m.id}">
-    <td><div class="nm">${esc(donorName(m))}</div>${m.email ? `<div class="em">${esc(m.email)}</div>` : ''}<div class="code">/${esc(m.token)} · RE ${esc(m.re_id)}</div></td>
-    <td><div class="hh">${esc(h.name)}</div>${h.members.length > 1 ? `<div class="em">${h.members.length} people</div>` : ''}</td>
-    <td>${m.grades.slice().sort((a, b) => gradeRank(a) - gradeRank(b)).map(g => `<span class="badge grade">${g === 'K' ? 'K' : 'Gr ' + g}</span>`).join('') || '<span style="color:#ccc">—</span>'}${m.class_year ? `<span class="badge">’${String(m.class_year).slice(-2)}</span>` : ''}</td>
-    <td>${m.tags.map(t => `<span class="tg">${esc(tagLabel(t))}</span>`).join('') || '<span style="color:#ccc">—</span>'}</td>
-    <td>${h.given ? (h.online ? '<span class="badge given">Online</span>' : '') + (h.offline ? '<span class="badge given">Offline</span>' : '') : '<span class="badge notyet">Not yet</span>'}${h.test ? '<span class="badge test">Test gift</span>' : ''}</td>
-    <td>${h.given ? `<strong>${money(h.total + h.offline_total)}</strong>` : '<span style="color:#ccc">—</span>'}</td></tr>`).join('')}</tbody></table>`;
+  if (!DN.all.length) { $('d-list').innerHTML = `<div class="lg-empty">No constituents yet. They appear here after the Raiser's Edge sync.</div>`; return; }
+  if (!rows.length) { $('d-list').innerHTML = `<div class="lg-empty">No one matches.</div>`; return; }
+  const th = (c, label, cls = '') => `<th class="${cls}" aria-sort="${DN.sort.col === c ? (DN.sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button class="lg-sort" data-sort="${c}">${label}</button></th>`;
+  const gradeText = m => { const g = m.grades.slice().sort((a, b) => gradeRank(a) - gradeRank(b)); return [g.length ? (g.length === 1 ? (g[0] === 'K' ? 'Kindergarten' : 'Grade ' + g[0]) : 'Grades ' + g.join(', ')) : '', m.class_year ? 'Class of ' + m.class_year : ''].filter(Boolean).join(' · '); };
+  const statusText = h => h.given ? `<span class="st-done">Gave ${h.online && h.offline ? 'online and offline' : h.online ? 'online' : 'offline'}</span>` : '<span class="tg-dim">Not yet</span>';
+  $('d-list').innerHTML = `<table class="lg"><thead><tr>${th('name', 'Name')}${th('household', 'Household')}<th>Grade or class</th><th>Affiliation</th>${th('status', 'Status')}${th('platform', 'Gifts here', 'r')}</tr></thead><tbody>${slice.map(({ m, h }) => `<tr data-id="${m.id}"${h.active ? '' : ' class="dim"'}>
+    <td class="who"><a href="#" class="nm">${esc(donorName(m))}</a>${m.email ? `<div class="sm">${esc(m.email)}</div>` : ''}</td>
+    <td class="hh${h.members.length > 1 ? '' : ' solo'}">${esc(h.name)}${h.members.length > 1 ? `<div class="sm">${h.members.length} people</div>` : ''}</td>
+    <td class="gr">${esc(gradeText(m))}</td>
+    <td class="aff"><span class="gr-m">${esc([gradeText(m), ...m.tags.map(tagLabel)].filter(Boolean).join(' · '))}</span><span class="gr-d">${esc(m.tags.map(tagLabel).join(', '))}</span></td>
+    <td class="stc">${statusText(h)}${h.test ? '<div class="sm">Has a test gift</div>' : ''}</td>
+    <td class="r amtc">${h.given ? plAmt(h.total + h.offline_total) : ''}</td></tr>`).join('')}</tbody></table>`;
 }
+$('d-views').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; DN.status = b.dataset.v; DN.page = 1; renderDonors(); });
 $('d-list').addEventListener('click', e => {
-  const t = e.target.closest('th[data-sort]');
-  if (t) { const c = t.dataset.sort; DN.sort = DN.sort.col === c ? { col: c, dir: -DN.sort.dir } : { col: c, dir: 1 }; return renderDonors(); }
+  const t = e.target.closest('.lg-sort');
+  if (t) { const c = t.dataset.sort; DN.sort = DN.sort.col === c ? { col: c, dir: -DN.sort.dir } : { col: c, dir: c === 'platform' || c === 'status' ? -1 : 1 }; renderDonors(); document.querySelector(`#d-list .lg-sort[data-sort="${c}"]`).focus(); return; }
   const r = e.target.closest('tr[data-id]'); if (!r) return;
+  e.preventDefault();
   const d = DN.all.find(x => x.id === r.dataset.id); if (d) openDonor(d);
 });
 const dnRefresh = () => { DN.page = 1; renderDonors(); };
 $('d-q').addEventListener('input', () => { clearTimeout(dnTimer); dnTimer = setTimeout(dnRefresh, 200); });
-['d-grade', 'd-tag', 'd-status'].forEach(id => $(id).addEventListener('change', dnRefresh));
-$('d-prev').onclick = () => { if (DN.page > 1) { DN.page--; renderDonors(); } };
-$('d-next').onclick = () => { DN.page++; renderDonors(); };
+['d-grade', 'd-tag'].forEach(id => $(id).addEventListener('change', dnRefresh));
+$('d-prev').onclick = () => { if (DN.page > 1) { DN.page--; renderDonors(); $('panel-constituents').scrollIntoView(); } };
+$('d-next').onclick = () => { DN.page++; renderDonors(); $('panel-constituents').scrollIntoView(); };
 
 const ddlg = $('ddlg');
 function openDonor(d) {
   editingDonor = d; $('dd-error').style.display = 'none';
   $('dd-title').textContent = donorName(d);
   $('dd-info').textContent = [d.email, 'RE ' + d.re_id].filter(Boolean).join(' · ');
-  $('dd-names').innerHTML = [['Addressee', d.addressee], ['Salutation', d.salutation], ['Alumni addressee', d.alumni_addressee], ['Alumni salutation', d.alumni_salutation], ['Given this year in RE', d.giving_ytd != null ? money(d.giving_ytd) : '']].filter(x => x[1]).map(x => `<div><span style="color:#888">${esc(x[0])}:</span> ${esc(x[1])}</div>`).join('');
+  $('dd-names').innerHTML = [['Addressee', d.addressee], ['Salutation', d.salutation], ['Alumni addressee', d.alumni_addressee], ['Alumni salutation', d.alumni_salutation], ['Given this year in RE', d.giving_ytd != null ? money(d.giving_ytd) : '']].filter(x => x[1]).map(x => `<dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd>`).join('');
   $('dd-first').value = d.first_name || ''; $('dd-year').value = d.class_year ?? ''; $('dd-ly').value = d.ly ?? ''; $('dd-a').value = d.ask_a ?? ''; $('dd-b').value = d.ask_b ?? '';
   $('dd-grades').innerHTML = GRADES.map(g => `<label><input type="checkbox" value="${g}" ${d.grades.includes(g) ? 'checked' : ''}> ${g}</label>`).join('');
   $('dd-tags').innerHTML = TAGS.map(t => `<label class="${t.hidden ? 'hidden-tag' : ''}"><input type="checkbox" value="${t.key}" ${d.tags.includes(t.key) ? 'checked' : ''}> ${esc(t.label)}</label>`).join('');
@@ -2007,6 +2018,7 @@ function openDonor(d) {
   ddlg.showModal();
 }
 $('ddlg-x').onclick = $('dd-cancel').onclick = () => ddlg.close();
+ddlg.addEventListener('click', e => { if (e.target === ddlg) ddlg.close(); });   // click outside the panel closes it
 $('dd-copy').onclick = () => navigator.clipboard.writeText($('dd-link').href).then(() => toast('Link copied'), () => toast('Could not copy', true));
 $('dd-save').onclick = async () => {
   const btn = $('dd-save'); btn.disabled = true; $('dd-error').style.display = 'none';
