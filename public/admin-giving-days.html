@@ -400,7 +400,23 @@
     .lg-db textarea { width: 100%; min-height: 64px; margin-top: 12px; border: 1px solid #d8d6d0; border-radius: 0; padding: 8px 10px; font-size: 13.5px; }
     .lg-send { padding: 10px 0; border-bottom: 1px solid #f0eee9; font-size: 13.5px; } .lg-send summary { cursor: pointer; color: var(--navy); font-size: 12.5px; margin-top: 4px; }
     .lg-send iframe { width: 100%; height: 380px; border: 1px solid var(--line); margin-top: 8px; background: #fff; }
-    .lg-df { padding: 14px 24px; border-top: 1px solid #eeece8; flex: none; }
+    .lg-df { padding: 14px 24px; border-top: 1px solid #eeece8; flex: none; display: flex; gap: 18px; align-items: center; } .lg-df .spacer { flex: 1; }
+    .lg-link.bad { color: var(--red); border-bottom-color: #e8c3c0; }
+    .lg-drawer .gf-edit { padding-top: 18px; }
+    /* Sections further down a Ledger page (Gifts: link tracking, Raiser's Edge) */
+    .panel.ledger .gx { background: none; border: 0; border-top: 1px solid var(--ink); border-radius: 0; box-shadow: none; margin-top: 36px; }
+    .panel.ledger .gx > summary { padding: 14px 0; font: 600 17px var(--serif); }
+    .panel.ledger .gx > summary .hint { font: 400 13px var(--sans); }
+    .panel.ledger .gx[open] > summary { border-bottom: 0; } .panel.ledger .gx > div { padding: 0 0 8px; }
+    .panel.ledger .btn, .panel.ledger .empty, .panel.ledger input[type=text] { border-radius: 0; }
+    /* Gifts not linked to a donor: a short list under the figures */
+    .lg-sec { margin-top: 22px; padding: 14px 18px; border-left: 3px solid var(--yellow); background: #fcfbf6; }
+    .lg-sec h3 { font: 600 17px var(--serif); color: var(--navy); }
+    .lg-sec > .sm { margin: 2px 0 8px; }
+    .lg-ug { padding: 10px 0; border-top: 1px solid #eeece8; } .lg-ug:first-of-type { border-top: 0; }
+    .lg-ug .nm { font-size: 15px; } .lg-ug .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+    .lg-ug input[type=text] { width: 240px; padding: 6px 8px; font-size: 13px; }
+    .lg .tg-dim { color: #b0b0b0; }
     @media (max-width: 820px) {
       .panel.ledger h2.lg-h1 { font-size: 30px; } .lg-say { font-size: 16px; }
       .lg-top { flex-direction: column; align-items: stretch; gap: 16px; }
@@ -416,6 +432,12 @@
       table.lg td.bal { display: none; } table.lg td.due { grid-column: 3; grid-row: 1; } table.lg td.pl { grid-column: 3; grid-row: 2; text-align: right; } table.lg td.pl .amt { font: 12.5px var(--sans); color: #7a7a7a; } table.lg td.pl .amt::before { content: 'of '; }
       table.lg td.stc { grid-column: 2 / 4; grid-row: 3; margin-top: 4px; }
       table.lg tr.cont td.who { display: none; } table.lg tr.cont td.fund { grid-row: 1; font-size: 14px; color: var(--ink); }
+      #g-list td.aff { grid-column: 2; grid-row: 2; font-size: 12.5px; color: #7a7a7a; } #g-list td.amtc { grid-column: 3; grid-row: 1; }
+      #g-list td.dt { grid-column: 3; grid-row: 2; text-align: right; font-size: 12.5px; } #g-list td.dt .sm { display: none; }
+      #g-list td.who .sm:not(.bad) { display: none; }
+      #g-list td.stc { grid-column: 2; display: flex; gap: 5px; font-size: 12.5px; color: #7a7a7a; margin-top: 2px; } #g-list td.stc .sm { margin: 0; } #g-list td.stc .sm::before { content: '· '; }
+      #g-list td.inre { grid-column: 3; grid-row: 3; text-align: right; margin-top: 2px; } #g-list td.inre .sm { margin: 0; }
+      .lg-ug input[type=text] { width: 100%; }
       .lg-bulk { left: 50%; bottom: 68px; width: calc(100% - 24px); justify-content: space-between; gap: 10px; padding: 10px 12px; }
     }
   </style>
@@ -680,24 +702,37 @@
       </details>
     </section>
 
-    <section class="panel active" id="panel-gifts">
-      <div class="head-row">
-        <div><h2>Gifts</h2><p class="hint"><span id="g-summary">Loading…</span> <span id="g-updated"></span></p></div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button class="btn small ghost" id="g-refresh">↻ Refresh</button>
-          <button class="btn small danger" id="g-del-test">Delete all test gifts</button>
+    <section class="panel active ledger" id="panel-gifts">
+      <div class="lg-top">
+        <div><div class="lg-eyebrow">Money in</div><h2 class="lg-h1">Gifts</h2><p class="lg-say" id="g-say">Loading…</p></div>
+        <div class="lg-act">
+          <button class="lg-link" id="g-refresh">Refresh</button>
+          <details class="lg-more" id="g-menu"><summary class="lg-link">More</summary>
+            <div class="lg-menu">
+              <button id="g-go-re">Record gifts from RE</button>
+              <button id="g-go-src">Link tracking</button>
+              <button id="g-del-test">Delete all test gifts</button>
+              <p>Export for RE builds the import file for online gifts not yet in RE, or just the ones you check. After importing it in RE, check those gifts and choose Mark imported.</p>
+            </div></details>
+          <button class="lg-go" id="g-re-export">Export for RE</button>
         </div>
       </div>
-      <div id="g-unlinked" style="margin-bottom:18px"></div>
-      <div id="g-tools" class="gt-tools">
-        <input type="search" id="g-search" placeholder="Search name, email or amount…" aria-label="Search gifts">
-        <select id="g-f-status" aria-label="Status"><option value="">All statuses</option><option value="counts">Counts</option><option value="notcounted">Not counted</option><option value="test">Test gifts</option></select>
-        <select id="g-f-source" aria-label="Source"><option value="">All sources</option><option value="online">Online</option><option value="offline">Offline (from RE)</option></select>
-        <select id="g-f-re" aria-label="In RE"><option value="">In RE: all</option><option value="not">Not in RE yet</option><option value="in">Imported</option></select>
-        <button class="btn small" id="g-re-export">⬇ Export RE CSV</button>
-        <button class="btn small ghost gt-green" id="g-re-mark">✓ Mark Imported</button>
+      <div class="lg-figs" id="g-figs"></div>
+      <div id="g-unlinked"></div>
+      <div class="lg-tools">
+        <div class="lg-tabs" id="g-views" role="tablist" aria-label="Which gifts to show"></div>
+        <select class="lg-st lg-filter" id="g-f-source" aria-label="Source"><option value="">Any source</option><option value="online">Online</option><option value="offline">Offline (from RE)</option></select>
+        <select class="lg-st lg-filter" id="g-f-re" aria-label="In Raiser's Edge"><option value="">In RE or not</option><option value="not">Not in RE yet</option><option value="in">Imported</option></select>
+        <input type="search" class="lg-find" id="g-search" placeholder="Search name, email or amount" aria-label="Search gifts">
       </div>
       <div id="g-list"></div>
+      <p class="lg-foot"><span id="g-summary"></span> <span id="g-updated"></span></p>
+      <div class="lg-bulk" id="g-bulk" role="region" aria-label="Checked gifts">
+        <span><b id="g-checked">0</b> checked</span>
+        <button class="lg-link" id="g-bulk-export">Export for RE</button>
+        <button class="lg-link" id="g-re-mark">Mark imported</button>
+        <button class="lg-link" id="g-bulk-clear">Clear</button>
+      </div>
       <details class="gx" id="g-sources-box">
         <summary><b>Where gifts come from</b> <span class="hint" id="g-sources-sum"></span></summary>
         <div id="g-sources"></div>
@@ -824,10 +859,9 @@
   </main>
   </div>
 
-  <dialog id="gdlg" style="width:min(640px, calc(100vw - 24px))">
-    <div class="dlg-head"><h2>Edit gift</h2><button id="gdlg-x" aria-label="Close">×</button></div>
-    <div class="gf-edit">
-      <div class="hint" id="gf-info"></div>
+  <dialog id="gdlg" class="lg-drawer" style="width:min(560px, 100vw)" aria-labelledby="gf-title">
+    <div class="lg-dh"><h2 id="gf-title">Edit gift</h2><div class="sm" id="gf-info"></div><button class="lg-x" id="gdlg-x">Close</button></div>
+    <div class="gf-edit lg-db">
       <div class="gf-sec">Donor info</div>
       <div class="grid2">
         <div class="field" style="margin:0"><label for="gf-first">First name</label><input type="text" id="gf-first" maxlength="100"></div>
@@ -852,7 +886,7 @@
       <div class="grid2" id="gf-record"></div>
       <div class="err" id="gf-error"></div>
     </div>
-    <div class="dlg-foot"><button class="btn danger" id="gf-delete" style="display:none">Delete gift</button><span class="spacer"></span><button class="btn ghost" id="gf-cancel">Cancel</button><button class="btn" id="gf-save">Save</button></div>
+    <div class="lg-df"><button class="lg-link bad" id="gf-delete" style="display:none">Delete this test gift</button><span class="spacer"></span><button class="lg-link" id="gf-cancel">Cancel</button><button class="lg-go" id="gf-save">Save</button></div>
   </dialog>
 </div>
 
@@ -1080,8 +1114,8 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
 });
 // Gifts tab: reload just the gifts (and the link-tag and Raiser's Edge summaries) without leaving the page.
 $('g-refresh').onclick = async () => {
-  const b = $('g-refresh'); b.disabled = true; b.textContent = '↻ Refreshing…';
-  try { await loadGifts(); } finally { b.disabled = false; b.textContent = '↻ Refresh'; }
+  const b = $('g-refresh'); b.disabled = true; b.textContent = 'Refreshing…';
+  try { await loadGifts(); } finally { b.disabled = false; b.textContent = 'Refresh'; }
 };
 
 // ── Form editor (public Trinity Fund form: wording and options) ──
@@ -2236,7 +2270,25 @@ function showOffAlert(r) {
 }
 let offAlertTimer = null;   // started in enter(), after sign-in (before that, the call would reload the login page)
 // ── Gifts ──
-let gifts = [], editingGift = null, reSettingsLoaded = false;
+let gifts = [], editingGift = null, reSettingsLoaded = false, gSum = null, gRe = null, gUnlinkedN = 0;
+// Heading sentence and the four figures, from the gift summary, the RE status and the unlinked list (whichever have loaded).
+function gHead() {
+  const plural = (n, one, many) => n + ' ' + (n === 1 ? one : many);
+  const bits = [];
+  if (gRe) bits.push(gRe.waiting ? `<mark>${plural(gRe.waiting, 'online gift', 'online gifts')}</mark> (${esc(usd(gRe.waiting_total))}) ${gRe.waiting === 1 ? "isn't" : "aren't"} in Raiser's Edge yet.` : "Every online gift is in Raiser's Edge.");
+  if (gUnlinkedN) bits.push(`${plural(gUnlinkedN, "gift isn't", "gifts aren't")} linked to a donor record.`);
+  $('g-say').innerHTML = bits.join(' ') || '&nbsp;';
+  const s = gSum; if (!s) return;
+  $('g-figs').innerHTML = `<div class="lg-fig"><div class="n">${s.raised >= 1e6 ? plShort(s.raised) : money(s.raised)}</div><div class="l">Raised (gifts that count)</div></div>
+    <div class="lg-fig"><div class="n">${s.counted.toLocaleString()}</div><div class="l">Gifts that count, of ${s.total.toLocaleString()}</div></div>
+    <div class="lg-fig"><div class="n">${s.donors.toLocaleString()}</div><div class="l">Donors</div></div>
+    <div class="lg-fig"><div class="n">${gRe ? gRe.waiting : '–'}</div><div class="l">Online gifts not in RE yet</div></div>`;
+  updateReBtns();
+}
+// More menu: jump to the sections at the bottom of the page
+$('g-go-re').onclick = () => { $('g-re-box').open = true; $('g-re-box').scrollIntoView({ behavior: 'smooth' }); };
+$('g-go-src').onclick = () => { $('g-sources-box').open = true; $('g-sources-box').scrollIntoView({ behavior: 'smooth' }); };
+document.addEventListener('click', e => { if (!e.target.closest('#g-menu') || e.target.closest('#g-menu .lg-menu button')) $('g-menu').open = false; });
 // The name typed as the cardholder differs from the giver's last name (a gift made with someone else's card or link).
 const cardDiffers = g => { const n = x => String(x || '').toLowerCase().replace(/[^a-z]/g, ''); return !!(g.card_name && g.last_name && !n(g.card_name).includes(n(g.last_name))); };
 const STATUS = { counts: ['ok', 'Counts'], test: ['test', 'Test · not counted'], early: ['off', 'Before counting starts'], late: ['off', 'After the campaign'], excluded: ['off', 'Excluded'] };
@@ -2247,11 +2299,13 @@ async function loadGifts() {
   try {
     const j = await api('GET', '/api/admin/gd/gifts'); gifts = j.gifts; if (j.tags) TAGS = j.tags;
     const s = j.summary;
-    $('g-summary').textContent = `${s.counted} of ${s.total} gifts counted · ${s.donors} donors · ${money(s.raised)} · ${s.test} test gifts`;
+    gSum = s;
+    $('g-summary').textContent = `${s.counted} of ${s.total} gifts count toward progress · ${s.test} test gift${s.test === 1 ? '' : 's'}.`;
     $('g-del-test').style.display = s.test ? '' : 'none';
+    gHead();
     renderGifts(); loadSources(); loadUnlinked(); loadReStatus(); if (!reSettingsLoaded) { reSettingsLoaded = true; loadReSettings(); }
-    $('g-updated').textContent = '· updated ' + whenTime(new Date().toISOString());
-  } catch (e) { $('g-list').innerHTML = `<div class="empty">Could not load gifts: ${esc(e.message)}</div>`; }
+    $('g-updated').textContent = 'Updated ' + whenTime(new Date().toISOString()) + '.';
+  } catch (e) { $('g-list').innerHTML = `<div class="lg-empty">Could not load gifts: ${esc(e.message)}</div>`; }
 }
 // Gifts not tied to a donor record (the donor gave with an email we do not have): suggested matches by name, one click to link.
 async function loadUnlinked() {
@@ -2259,21 +2313,22 @@ async function loadUnlinked() {
   try {
     const j = await api('GET', '/api/admin/gd/gifts/unlinked');
     const list = j.gifts;
+    gUnlinkedN = list.length; gHead();
     if (!list.length) { el.innerHTML = ''; return; }
     const cand = (g, d) => `<button class="btn small ${d.score >= 2 ? '' : 'ghost'}" data-link="${esc(d.id)}" data-gift="${esc(g.id)}" title="${esc(d.email || 'no email on file')}">Link to ${esc([d.first_name, d.last_name].filter(Boolean).join(' '))}${d.class_year ? ' ’' + String(d.class_year).slice(-2) : ''}${d.re_id ? ' · RE ' + esc(d.re_id) : ''}</button>`;
-    el.innerHTML = `<div class="card" style="max-width:none;border-left:4px solid #FCB104"><h3 style="margin:0 0 4px">Gifts not linked to a donor record (${list.length})</h3>
-      <p class="hint" style="margin:0 0 10px">These donors gave with an email that is not on the constituent list, so the gifts do not show on a constituent’s row. Still counted toward progress. If one is a constituent, link it. Someone who is not on the list can stay as they are.</p>` +
+    el.innerHTML = `<section class="lg-sec lg"><h3>Not linked to a donor record</h3>
+      <p class="sm">These donors gave with an email that isn't on the constituent list. The gifts still count. Link any that are constituents; anyone else can stay as they are.</p>` +
       list.map(g => {
         const name = [g.first_name, g.last_name].filter(Boolean).join(' ') || '(no name)';
-        return `<div class="gf" data-ug="${esc(g.id)}" style="grid-template-columns:1fr"><div>
-          <span class="who">${esc(name)}</span><span class="amt">${money(g.amount)}</span>
-          <div class="meta">${g.is_test ? '<span class="pill test">Test gift</span>' : ''}${esc(when(g.created_at))} · ${esc(g.email || 'no email')}</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center">
-            ${g.suggestions.length ? g.suggestions.map(d => cand(g, d)).join('') : '<span class="hint">No donor with that last name.</span>'}
-            <input type="text" class="ug-q" placeholder="Search by name, email or RE ID" style="width:240px;padding:6px 8px" aria-label="Search for a donor">
+        return `<div class="lg-ug" data-ug="${esc(g.id)}">
+          <span class="nm">${esc(name)}</span> &nbsp;${plAmt(g.amount)}
+          <div class="sm">${g.is_test ? 'Test gift · ' : ''}${esc(when(g.created_at))} · ${esc(g.email || 'no email')}</div>
+          <div class="acts">
+            ${g.suggestions.length ? g.suggestions.map(d => cand(g, d)).join('') : '<span class="sm">No donor with that last name.</span>'}
+            <input type="text" class="ug-q" placeholder="Search by name, email or RE ID" aria-label="Search for a donor">
           </div>
-          <div class="ug-res" style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px"></div></div></div>`;
-      }).join('') + '</div>';
+          <div class="ug-res acts"></div></div>`;
+      }).join('') + '</section>';
   } catch (e) { el.innerHTML = ''; }
 }
 $('g-unlinked').addEventListener('click', async e => {
@@ -2314,11 +2369,20 @@ async function loadSources() {
 let gSearch = '', gShown = 100;
 const gFilt = { status: '', source: '', re: '' };
 $('g-search').addEventListener('input', e => { gSearch = e.target.value.trim().toLowerCase(); gShown = 100; renderGifts(); });
-[['g-f-status', 'status'], ['g-f-source', 'source'], ['g-f-re', 're']].forEach(([id, k]) => $(id).addEventListener('change', e => { gFilt[k] = e.target.value; gShown = 100; renderGifts(); }));
+[['g-f-source', 'source'], ['g-f-re', 're']].forEach(([id, k]) => $(id).addEventListener('change', e => { gFilt[k] = e.target.value; gShown = 100; renderGifts(); }));
+const G_VIEWS = [['', 'All'], ['counts', 'Counts'], ['notcounted', 'Not counted'], ['test', 'Test']];
+$('g-views').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; gFilt.status = b.dataset.v; gShown = 100; renderGifts(); });
+// Click a column header to sort; click again to reverse. Newest first to start.
+let gSort = { k: 'date', dir: -1 };
+const G_SORT = { name: g => g.anonymous ? '' : [g.last_name, g.first_name].filter(Boolean).join(' ').toLowerCase(), amount: g => Number(g.amount || 0), date: g => g.created_at || '', status: g => g.status || '' };
+const gTh = (k, label, cls = '') => `<th class="${cls}" aria-sort="${gSort.k === k ? (gSort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button class="lg-sort" data-k="${k}">${label}</button></th>`;
 const exportableGift = g => !g.is_test && !g.from_re;
 function renderGifts() {
   const el = $('g-list');
-  if (!gifts.length) { el.innerHTML = '<div class="empty">No gifts yet. Gifts made on the Giving Days page appear here.</div>'; return; }
+  const vc = { '': gifts.length, counts: 0, notcounted: 0, test: 0 };
+  for (const g of gifts) { if (g.is_test) vc.test++; if (g.status === 'counts') vc.counts++; else if (!g.is_test) vc.notcounted++; }
+  $('g-views').innerHTML = G_VIEWS.filter(([k]) => !k || k === 'counts' || k === gFilt.status || vc[k]).map(([k, l]) => `<button role="tab" data-v="${k}" aria-selected="${gFilt.status === k}">${l}<b>${vc[k]}</b></button>`).join('');
+  if (!gifts.length) { el.innerHTML = '<div class="lg-empty">No gifts yet.</div>'; return; }
   const list = gifts.filter(g => {
     if (gFilt.status === 'counts' && g.status !== 'counts') return false;
     if (gFilt.status === 'notcounted' && (g.status === 'counts' || g.is_test)) return false;
@@ -2329,51 +2393,46 @@ function renderGifts() {
     if (gFilt.re === 'in' && !g.re_synced_at) return false;
     return !gSearch || [g.first_name, g.last_name, g.email, String(g.amount), money(g.amount)].join(' ').toLowerCase().includes(gSearch);
   });
-  const count = list.length === gifts.length ? `${gifts.length} gift${gifts.length === 1 ? '' : 's'}` : `${list.length} of ${gifts.length} gifts`;
-  if (!list.length) { el.innerHTML = `<div class="gt-wrap"><div class="gt-count">${count}</div><div class="empty">No gifts match.</div></div>`; return; }
+  const key = G_SORT[gSort.k], cmp = (x, y) => typeof x === 'number' ? x - y : String(x).localeCompare(String(y));
+  list.sort((a, b) => gSort.dir * cmp(key(a), key(b)) || String(b.created_at || '').localeCompare(String(a.created_at || '')));
+  if (!list.length) { el.innerHTML = '<div class="lg-empty">No gifts match.</div>'; return; }
   const label = k => (TAGS.find(t => t.key === k) || {}).label || k;
   const shown = list.slice(0, gShown), pickable = list.filter(g => exportableGift(g) && !g.re_synced_at).map(g => g.id);
   const allOn = pickable.length > 0 && pickable.every(id => gPicked.has(id));
   const rows = shown.map(g => {
-    const [cls, txt] = STATUS[g.status] || ['off', g.status];
-    const name = g.anonymous ? '<span class="nm anon">Anonymous</span>' : `<span class="nm">${esc([g.first_name, g.last_name].filter(Boolean).join(' ') || '(no name)')}</span>`;
-    const tags = g.tags.map(t => `<span class="tg ${g.tag_sources[t] === 'declared' ? '' : g.tag_sources[t]}">${esc(label(t))}</span>`).join('');
-    const detail = [g.class_year ? 'Class of ' + g.class_year : '', g.has_donor ? '' : 'not linked to a donor', cardDiffers(g) ? 'card: ' + g.card_name : ''].filter(Boolean).join(' · ');
-    const grades = g.grades.length ? g.grades.map(x => `<span class="bdg gr">${esc(x)}</span>`).join('') : '<span style="color:#ddd">—</span>';
-    const src = (g.from_re ? '<span class="bdg offl">Offline</span>' : '<span class="bdg on">Online</span>') + (g.source && !g.from_re ? ` <span class="sub">${esc(g.source)}</span>` : '');
-    const first = g.re_synced_at ? '<span class="imp">✓ Imported</span>'
-      : exportableGift(g) ? `<input type="checkbox" class="g-pick" aria-label="Select this gift" ${gPicked.has(g.id) ? 'checked' : ''}>` : '';
-    return `<tr data-id="${g.id}" class="${g.re_synced_at ? 'gt-dim' : ''}">
-      <td data-stop="1">${first}</td>
-      <td style="white-space:nowrap">${name}${detail ? `<div class="sub">${esc(detail)}</div>` : ''}</td>
-      <td style="color:#666;font-size:12px;white-space:nowrap">${esc(g.email || '—')}</td>
-      <td>${tags || '<span style="color:#ddd">—</span>'}</td>
-      <td class="amt">${money(g.amount)}</td>
-      <td>${grades}</td>
-      <td>${src}</td>
-      <td><span class="pill ${cls}">${esc(txt)}</span>${g.is_test && g.status !== 'test' ? '<span class="pill test">Test gift</span>' : ''}</td>
-      <td class="dt">${esc(whenDay(g.created_at))}<div class="sub">${esc(whenTime(g.created_at))}</div></td>
-      <td data-stop="1" class="act"><button class="btn small" data-act="edit">Edit</button>${g.is_test ? ' <button class="btn small danger" data-act="del">Delete</button>' : ''}</td>
+    const txt = (STATUS[g.status] || [0, g.status])[1];
+    const nm = g.anonymous ? 'Anonymous' : [g.first_name, g.last_name].filter(Boolean).join(' ') || '(no name)';
+    const aff = [...g.tags.map(label), ...g.grades.map(x => 'Grade ' + x), g.class_year && !g.tags.length ? 'Class of ' + g.class_year : ''].filter(Boolean).join(', ');
+    const flags = [g.has_donor ? '' : 'Not linked to a donor', cardDiffers(g) ? 'Card: ' + g.card_name : ''].filter(Boolean).join(' · ');
+    const src = g.from_re ? 'Offline, from RE' : 'Online' + (g.source ? ' · ' + g.source : '');
+    const inre = g.from_re ? '' : g.is_test ? '' : g.re_synced_at ? '<span class="sm" style="color:var(--green)">In RE</span>' : '<span class="sm">Not in RE yet</span>';
+    const first = exportableGift(g) && !g.re_synced_at ? `<input type="checkbox" class="g-pick" aria-label="Check ${esc(nm)}, ${esc(money(g.amount))}" ${gPicked.has(g.id) ? 'checked' : ''}>` : '';
+    return `<tr data-id="${g.id}" class="${g.re_synced_at || g.is_test ? 'dim' : ''}">
+      <td class="ck" data-stop="1">${first}</td>
+      <td class="who"><a href="#" class="nm">${esc(nm)}</a><div class="sm">${esc(g.email || '')}</div>${flags ? `<div class="sm bad">${esc(flags)}</div>` : ''}</td>
+      <td class="aff">${aff ? esc(aff) : '<span class="tg-dim">—</span>'}</td>
+      <td class="r amtc">${plAmt(g.amount)}</td>
+      <td class="dt">${esc(whenDay(g.created_at))}<div class="sm">${esc(whenTime(g.created_at))}</div></td>
+      <td class="stc">${g.status === 'counts' ? 'Counts' : `<span class="tg-dim">${esc(g.is_test ? 'Test gift' : txt)}</span>`}<div class="sm">${esc(src)}</div></td>
+      <td class="inre">${inre}</td>
     </tr>`;
   }).join('');
-  el.innerHTML = `<div class="gt-wrap"><div class="gt-count">${count}</div>
-    <table class="gt"><thead><tr>
-      <th style="width:36px"><input type="checkbox" id="g-pick-all" title="Check every gift in this list that is not in RE yet" ${allOn ? 'checked' : ''}></th>
-      <th>Name</th><th>Email</th><th>Affiliations</th><th>Amount</th><th>Grade(s)</th><th>Source</th><th>Status</th><th>Date</th><th></th>
-    </tr></thead><tbody>${rows}</tbody></table></div>`
-    + (list.length > gShown ? `<div style="text-align:center;margin:12px"><button class="btn small ghost" id="g-more">Show 100 more (${list.length - gShown} not shown)</button></div>` : '');
+  el.innerHTML = `<table class="lg"><thead><tr>
+      <th class="ck"><input type="checkbox" id="g-pick-all" aria-label="Check every gift shown that is not in RE yet" ${allOn ? 'checked' : ''}${pickable.length ? '' : ' disabled'}></th>
+      ${gTh('name', 'Donor')}<th>Affiliation</th>${gTh('amount', 'Amount', 'r')}${gTh('date', 'Date')}${gTh('status', 'Status')}<th>Raiser's Edge</th>
+    </tr></thead><tbody>${rows}</tbody></table>`
+    + (list.length > gShown ? `<p style="text-align:center;margin:18px 0"><button class="lg-link" id="g-more">Show 100 more (${list.length - gShown} not shown)</button></p>` : '');
   el._pickable = pickable;
 }
 $('g-list').addEventListener('click', async e => {
   if (e.target.id === 'g-more') { gShown += 100; renderGifts(); return; }
+  const sortBtn = e.target.closest('.lg-sort');
+  if (sortBtn) { const k = sortBtn.dataset.k; gSort = gSort.k === k ? { k, dir: -gSort.dir } : { k, dir: k === 'name' || k === 'status' ? 1 : -1 }; renderGifts(); document.querySelector(`#g-list .lg-sort[data-k="${k}"]`).focus(); return; }
   if (e.target.id === 'g-pick-all') return;   // handled by the change listener below
   const tr = e.target.closest('tr[data-id]'); if (!tr) return;
   const g = gifts.find(x => x.id === tr.dataset.id); if (!g) return;
-  const btn = e.target.closest('button[data-act]');
-  if (!btn) { if (!e.target.closest('[data-stop]')) openGift(g); return; }   // a click on the row opens the gift; the checkbox and buttons act on their own
-  if (btn.dataset.act === 'edit') return openGift(g);
-  if (!confirm(`Delete this ${money(g.amount)} gift from ${g.first_name || 'this donor'}? It is only removed from this list; any payment in Blackbaud is untouched. This can't be undone.`)) return;
-  try { await api('DELETE', '/api/admin/gd/gifts/' + g.id); toast('Deleted'); loadGifts(); loadChallenges(); } catch (err) { toast(err.message, true); }
+  if (e.target.closest('[data-stop]')) return;   // the checkbox acts on its own
+  e.preventDefault(); openGift(g);   // a click anywhere else on the row opens the gift in the side panel
 });
 $('g-del-test').onclick = async () => {
   if (!confirm('Delete every test gift? Real gifts are not touched. This can\'t be undone.')) return;
@@ -2382,9 +2441,12 @@ $('g-del-test').onclick = async () => {
 // ── RE import file (online gifts -> Raiser's Edge) ──
 const gPicked = new Set();
 function updateReBtns() {
-  $('g-re-export').textContent = gPicked.size ? `⬇ Export RE CSV (${gPicked.size} checked)` : '⬇ Export RE CSV';
-  $('g-re-mark').textContent = gPicked.size ? `✓ Mark Imported (${gPicked.size})` : '✓ Mark Imported';
+  const n = gPicked.size;
+  $('g-re-export').innerHTML = n ? `Export ${n} checked for RE` : `Export for RE${gRe && gRe.waiting ? `<span>${gRe.waiting}</span>` : ''}`;
+  $('g-checked').textContent = n; $('g-bulk').classList.toggle('show', n > 0);
 }
+$('g-bulk-export').onclick = () => $('g-re-export').click();
+$('g-bulk-clear').onclick = () => { gPicked.clear(); updateReBtns(); renderGifts(); };
 $('g-list').addEventListener('change', e => {
   if (e.target.id === 'g-pick-all') { ($('g-list')._pickable || []).forEach(id => e.target.checked ? gPicked.add(id) : gPicked.delete(id)); updateReBtns(); renderGifts(); return; }
   const cb = e.target.closest('.g-pick'); if (!cb) return;
@@ -2399,10 +2461,11 @@ async function loadReStatus() {
       ? `<b>${s.waiting} online gift${s.waiting === 1 ? '' : 's'} (${usd(s.waiting_total)}) not in Raiser's Edge yet.</b>${s.no_re_id ? ` <span style="color:#8a5a00">${s.no_re_id} of them ${s.no_re_id === 1 ? 'has' : 'have'} no Import ID yet (the donor is not on the list, or the next RE sync has not filled it in), so ${s.no_re_id === 1 ? 'its' : 'their'} ImportID will be blank and RE will need a manual match.</span>` : ''} ${s.imported} already marked imported.`
       : `No online gifts waiting for RE. ${s.imported} marked imported.`;
     $('g-re-sum').textContent = s.waiting ? `· ${s.waiting} online gift${s.waiting === 1 ? '' : 's'} not in RE yet` : '· nothing waiting';
+    gRe = s; gHead();
   } catch (e) { $('g-re-status').textContent = e.message; }
 }
 $('g-re-export').onclick = async () => {
-  const btn = $('g-re-export'), old = btn.textContent; btn.disabled = true; btn.textContent = '⬇ Building…';
+  const btn = $('g-re-export'); btn.disabled = true; btn.textContent = 'Building…';
   try {
     const { data: { session } } = await sb.auth.getSession();
     if (!session) { location.reload(); return; }
@@ -2418,7 +2481,7 @@ $('g-re-export').onclick = async () => {
     a.download = `gd-re-gift-import-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(a.href);
     toast('Downloaded. Import it in RE, then check those gifts and click Mark Imported.');
   } catch (e) { toast(e.message, true); }
-  finally { btn.disabled = false; btn.textContent = old; }
+  finally { btn.disabled = false; updateReBtns(); }
 };
 $('g-re-mark').onclick = async () => {
   if (!gPicked.size) { toast('Check the gifts you imported into RE first.', true); return; }
@@ -2436,7 +2499,8 @@ $('re-save').onclick = async () => {
 };
 function openGift(g) {
   editingGift = g; $('gf-error').style.display = 'none';
-  $('gf-info').textContent = `${[g.first_name, g.last_name].filter(Boolean).join(' ')} · ${money(g.amount)} · ${when(g.created_at)}`;
+  $('gf-title').textContent = [g.first_name, g.last_name].filter(Boolean).join(' ') || 'Edit gift';
+  $('gf-info').textContent = `${usd(g.amount)} · ${when(g.created_at)}${g.is_test ? ' · test gift' : ''}`;
   $('gf-tags').innerHTML = TAGS.map(t => `<label class="${t.hidden ? 'hidden-tag' : ''}"><input type="checkbox" value="${t.key}" ${g.tags.includes(t.key) ? 'checked' : ''}> ${esc(t.label)}${t.hidden ? ' *' : ''}</label>`).join('');
   $('gf-year').value = g.class_year ?? ''; $('gf-excl').checked = g.excluded;
   $('gf-first').value = g.first_name || ''; $('gf-last').value = g.last_name || ''; $('gf-email').value = g.email || '';
@@ -2459,6 +2523,7 @@ $('gf-delete').onclick = async () => {
   try { await api('DELETE', '/api/admin/gd/gifts/' + editingGift.id); $('gdlg').close(); toast('Deleted'); loadGifts(); loadChallenges(); } catch (e) { const el = $('gf-error'); el.textContent = e.message; el.style.display = 'block'; }
 };
 $('gdlg-x').onclick = $('gf-cancel').onclick = () => $('gdlg').close();
+$('gdlg').addEventListener('click', e => { if (e.target === $('gdlg')) $('gdlg').close(); });   // click outside the panel closes it
 $('gf-save').onclick = async () => {
   const btn = $('gf-save'); btn.disabled = true; $('gf-error').style.display = 'none';
   try {
