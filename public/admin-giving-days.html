@@ -356,6 +356,10 @@
     .lg-st.done { color: var(--green); } .lg-st.hold { color: var(--gold); }
     .lg-filter { margin-bottom: 12px; }
     table.lg { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; border-top: 1px solid #e3e1dc; }
+    .lg-sort { border: 0; background: none; padding: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; color: inherit; cursor: pointer; }
+    .lg-sort:hover { color: var(--navy); } .lg-sort:focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; }
+    th[aria-sort=ascending] .lg-sort, th[aria-sort=descending] .lg-sort { color: var(--navy); }
+    th[aria-sort=ascending] .lg-sort::after { content: ' ↑'; } th[aria-sort=descending] .lg-sort::after { content: ' ↓'; }
     table.lg th { font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #8b8b8b; text-align: left; padding: 14px 12px 10px; border-bottom: 1px solid var(--ink); white-space: nowrap; }
     table.lg td { padding: 14px 12px; border-bottom: 1px solid #eeece8; vertical-align: baseline; }
     table.lg th:first-child, table.lg td:first-child { padding-left: 0; } table.lg .r { text-align: right; }
@@ -1185,13 +1189,16 @@ $('fe-step1').onclick = () => { $('fe-step1').classList.remove('ghost'); $('fe-s
 $('fe-step2').onclick = () => { $('fe-step2').classList.remove('ghost'); $('fe-step1').classList.add('ghost'); $('fe-frame').contentWindow.postMessage({ source: 'gd-form-editor', type: 'step', step: 2 }, location.origin); };
 
 // ── Pledge reminders ──
-const PL = { items: [], statuses: [], fy: null, view: 'review', checked: new Set(), emails: [], mode: 'bulk', cur: 0, poll: null };
+const PL = { sort: { k: 'name', dir: 1 }, items: [], statuses: [], fy: null, view: 'review', checked: new Set(), emails: [], mode: 'bulk', cur: 0, poll: null };
 const PL_VIEWS = [['review', 'To review'], ['multi', 'Several pledges'], ['auto', 'Auto-pay'], ['nodue', 'Nothing due'], ['paid', 'Paid'], ['all', 'All']];
 const plMoney = n => n == null ? '' : '$' + Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const plDate = d => d ? new Date(d.length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
 const plStClass = s => ({ 'Send in Bulk': 'send', 'Send Test': 'send', 'Sent': 'done', 'Sent One Off': 'done', 'Paid': 'done', 'Hold': 'hold' }[s] || '');
 // $12,500 with grey cents, for the Ledger tables
-const plAmt = n => { if (n == null || n === '') return ''; const [d, c] = Number(n).toFixed(2).split('.'); return `<span class="amt">$${Number(d).toLocaleString('en-US')}<span class="c">.${c}</span></span>`; };
+const plAmt = n => n == null || n === '' ? '' : `<span class="amt">$${Math.round(Number(n)).toLocaleString('en-US')}</span>`;
+// Click a column header to sort; click again to reverse. Amounts sort largest first.
+const PL_SORT = { name: p => String(p.name || ''), fund: p => String(p.fund || p.campaign || ''), amount: p => Number(p.amount || 0), balance: p => Number(p.balance || 0), due_fy: p => Number(p.due_fy || 0), status: p => String(p.status || '') };
+const plTh = (k, label, cls = '') => `<th class="${cls}" aria-sort="${PL.sort.k === k ? (PL.sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button class="lg-sort" data-k="${k}">${label}</button></th>`;
 // $2.25M / $412K / $8,500 for the big figures
 const plShort = n => n >= 1e6 ? `$${(n / 1e6).toFixed(2)}<small>M</small>` : n >= 1e4 ? `$${Math.round(n / 1e3)}<small>K</small>` : '$' + Math.round(n).toLocaleString('en-US');
 const plStSelect = p => `<select class="lg-st pl-st ${plStClass(p.status)}" data-id="${esc(p.gift_id)}" aria-label="Status for ${esc(p.name)}, ${esc(p.fund || '')}">${PL.statuses.map(s => `<option${s === p.status ? ' selected' : ''}>${esc(s)}</option>`).join('')}</select>`;
@@ -1302,12 +1309,13 @@ function renderPledges() {
   const q = $('pl-search').value.trim().toLowerCase(), fs = $('pl-filter-status').value;
   let rows = PL.items.filter(p => (PL.view === 'all' || plViewOf(p, openCount) === PL.view) && (!fs || p.status === fs) &&
     (!q || [p.name, p.constituent_id, p.gift_id, p.fund, p.email1, p.email2, p.addressee].some(v => String(v || '').toLowerCase().includes(q))));
-  rows.sort((a, b) => String(a.name).localeCompare(String(b.name)) || String(a.constituent_system_id).localeCompare(String(b.constituent_system_id)) || String(a.gift_id).localeCompare(String(b.gift_id)));
+  const key = PL_SORT[PL.sort.k], cmp = (x, y) => typeof x === 'number' ? x - y : x.localeCompare(y);
+  rows.sort((a, b) => PL.sort.dir * cmp(key(a), key(b)) || String(a.name).localeCompare(String(b.name)) || String(a.constituent_system_id).localeCompare(String(b.constituent_system_id)) || String(a.gift_id).localeCompare(String(b.gift_id)));
   if (!PL.items.length) { $('pl-list').innerHTML = `<div class="lg-empty">${PL.needsSql ? 'Run the SQL file above first.' : 'No pledges yet.'}</div>`; return; }
   if (!rows.length) { $('pl-list').innerHTML = '<div class="lg-empty">Nothing here.</div>'; return; }
   const all = rows.every(p => PL.checked.has(p.gift_id));
   const short = d => new Date(d.length === 10 ? d + 'T12:00:00' : d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  $('pl-list').innerHTML = `<table class="lg"><thead><tr><th class="ck"><input type="checkbox" id="pl-all" aria-label="Check all shown"${all ? ' checked' : ''}></th><th>Donor</th><th>Fund</th><th class="r">Pledge</th><th class="r">Balance</th><th class="r">Due this FY</th><th>Status</th></tr></thead><tbody>` +
+  $('pl-list').innerHTML = `<table class="lg"><thead><tr><th class="ck"><input type="checkbox" id="pl-all" aria-label="Check all shown"${all ? ' checked' : ''}></th>${plTh('name', 'Donor')}${plTh('fund', 'Fund')}${plTh('amount', 'Pledge', 'r')}${plTh('balance', 'Balance', 'r')}${plTh('due_fy', 'Due this FY', 'r')}${plTh('status', 'Status')}</tr></thead><tbody>` +
     rows.map((p, i) => {
       const first = !i || rows[i - 1].constituent_system_id !== p.constituent_system_id;
       const lead = first && rows[i + 1] && rows[i + 1].constituent_system_id === p.constituent_system_id;
@@ -1323,6 +1331,12 @@ function renderPledges() {
     }).join('') + '</tbody></table>';
 }
 function plBulkBar() { const n = PL.checked.size; $('pl-checked').textContent = n; $('pl-bulk').classList.toggle('show', n > 0); }
+$('pl-list').addEventListener('click', e => {
+  const b = e.target.closest('.lg-sort'); if (!b) return;
+  const k = b.dataset.k, num = typeof PL_SORT[k]({}) === 'number';
+  PL.sort = PL.sort.k === k ? { k, dir: -PL.sort.dir } : { k, dir: num ? -1 : 1 };
+  renderPledges(); document.querySelector(`.lg-sort[data-k="${k}"]`).focus();
+});
 $('pl-views').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; PL.view = b.dataset.v; renderPledges(); });
 $('pl-search').addEventListener('input', () => renderPledges());
 $('pl-filter-status').addEventListener('change', () => { $('pl-filter-status').className = 'lg-st lg-filter ' + plStClass($('pl-filter-status').value); renderPledges(); });
