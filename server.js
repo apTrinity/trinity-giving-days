@@ -501,6 +501,17 @@ const parentsSupabase = (process.env.SUPABASE_URL_PARENTS && process.env.SUPABAS
   : null;
 if (!parentsSupabase) console.warn('SUPABASE_URL_PARENTS / SUPABASE_KEY_PARENTS not set — /api/parents/* routes will return 503.');
 
+// ─── Admin login project ──────────────────────────────────────────────────────
+// Admin logins live in the MAIN project (moved from the parents project 12/2026).
+// Short-term fallback: ADMIN_AUTH_PROJECT=parents on Render points logins back at the old project.
+const ADMIN_AUTH_PARENTS = String(process.env.ADMIN_AUTH_PROJECT || '').toLowerCase() === 'parents';
+const adminAuth = ADMIN_AUTH_PARENTS
+  ? { client: parentsSupabase, url: process.env.SUPABASE_URL_PARENTS, anonKey: process.env.SUPABASE_ANON_KEY_PARENTS,
+      anonName: 'SUPABASE_ANON_KEY_PARENTS', label: 'parents' }
+  : { client: supabase, url: process.env.SUPABASE_URL, anonKey: process.env.SUPABASE_ANON_KEY,
+      anonName: 'SUPABASE_ANON_KEY', label: 'main' };
+console.log(`[admin auth] logins use the ${adminAuth.label} Supabase project.`);
+
 // In-memory cache for the parents leaderboard — served on Supabase outage
 let parentsLeaderboardCache = null;
 
@@ -2538,7 +2549,7 @@ app.get('/api/parents/sync-offline', async (req, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 // SECTION: Admin API
 // Protected endpoints for the /admin dashboard.
-// Auth: Supabase email+password session JWT, verified via parentsSupabase.auth.getUser()
+// Auth: Supabase email+password session JWT, verified via adminAuth.client.auth.getUser() (main project; see ADMIN_AUTH_PROJECT)
 // ─────────────────────────────────────────────────────────────────────────────
 
 // Serve the admin dashboard
@@ -2610,12 +2621,12 @@ app.get('/api/admin/sky-status', requireAdmin, (req, res) => {
 // Public — returns the anon key so the browser can initialize the Supabase client for auth.
 // The anon key is designed to be public; the service key stays server-side only.
 app.get('/api/admin/config', (req, res) => {
-  if (!process.env.SUPABASE_ANON_KEY_PARENTS) {
-    return res.status(503).json({ error: 'SUPABASE_ANON_KEY_PARENTS not set in .env' });
+  if (!adminAuth.url || !adminAuth.anonKey) {
+    return res.status(503).json({ error: `${adminAuth.anonName} not set in .env` });
   }
   res.json({
-    supabaseUrl:     process.env.SUPABASE_URL_PARENTS,
-    supabaseAnonKey: process.env.SUPABASE_ANON_KEY_PARENTS,
+    supabaseUrl:     adminAuth.url,
+    supabaseAnonKey: adminAuth.anonKey,
   });
 });
 
@@ -2623,8 +2634,8 @@ app.get('/api/admin/config', (req, res) => {
 async function requireAdmin(req, res, next) {
   const auth = req.headers.authorization;
   if (!auth?.startsWith('Bearer ')) { securityWatch.adminUnauthorized(req); return res.status(401).json({ error: 'Unauthorized' }); }
-  if (!parentsSupabase) return res.status(503).json({ error: 'Parents database not configured.' });
-  const { data: { user }, error } = await parentsSupabase.auth.getUser(auth.slice(7));
+  if (!adminAuth.client) return res.status(503).json({ error: 'Admin login database not configured.' });
+  const { data: { user }, error } = await adminAuth.client.auth.getUser(auth.slice(7));
   if (error || !user) { securityWatch.adminUnauthorized(req); return res.status(401).json({ error: 'Invalid or expired session.' }); }
 
   // Allowlist: a valid Supabase login is NOT enough (anyone could sign up with the public anon key).
