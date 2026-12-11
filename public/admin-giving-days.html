@@ -417,6 +417,20 @@
     .lg-ug .nm { font-size: 15px; } .lg-ug .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 6px; }
     .lg-ug input[type=text] { width: 240px; padding: 6px 8px; font-size: 13px; }
     .lg .tg-dim { color: #b0b0b0; }
+    /* Pledge reminder template editor */
+    .tpl-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; padding-top: 18px; align-items: start; }
+    .tpl-form h3 { margin-top: 26px; }
+    .tpl-form textarea { font-size: 14px; line-height: 1.5; }
+    .tpl-form code, .tpl-help code { font-size: 12px; background: #f3f1ec; padding: 0 4px; }
+    .tpl-help { margin-bottom: 16px; } .tpl-note { margin: -4px 0 16px; padding: 8px 12px; border-left: 3px solid var(--yellow); background: #fcfbf6; }
+    .tpl-prev { position: sticky; top: 0; }
+    .tpl-prev-h { display: flex; gap: 10px; align-items: baseline; } .tpl-prev-h label { margin: 0; } .tpl-prev-h select { flex: 1; border: 0; border-bottom: 1px solid #d8d6d0; padding: 4px 0; background: none; }
+    .tpl-subj { font-size: 13.5px; padding: 10px 0; border-bottom: 1px solid #eeece8; } .tpl-subj b { color: var(--mute); font-weight: 600; margin-right: 6px; }
+    #plt-frame { width: 100%; height: calc(100dvh - 300px); min-height: 420px; border: 1px solid var(--line); background: #fff; margin-top: 12px; }
+    .tpl-fund { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; align-items: end; padding: 10px 0; border-bottom: 1px solid #eeece8; }
+    .tpl-fund label { font-size: 10.5px; } .tpl-fund input[type=text] { font-size: 13px; padding: 6px 8px; }
+    .tpl-fund .opts { grid-column: 1 / -1; display: flex; gap: 18px; align-items: center; justify-content: space-between; }
+    .tpl-fund .opts label { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 400; color: var(--ink); display: flex; gap: 6px; align-items: center; margin: 0; }
     .lg .gr-m { display: none; }
     .lg-pager { display: flex; gap: 18px; align-items: center; font-size: 13px; color: var(--mute); margin-top: 14px; } .lg-pager .spacer { flex: 1; }
     .lg-pager .lg-link:disabled { opacity: .35; cursor: default; border-bottom-color: transparent; }
@@ -450,6 +464,8 @@
       #g-list td.stc { grid-column: 2; display: flex; gap: 5px; font-size: 12.5px; color: #7a7a7a; margin-top: 2px; } #g-list td.stc .sm { margin: 0; } #g-list td.stc .sm::before { content: '· '; }
       #g-list td.inre { grid-column: 3; grid-row: 3; text-align: right; margin-top: 2px; } #g-list td.inre .sm { margin: 0; }
       .lg-ug input[type=text] { width: 100%; }
+      .tpl-grid { grid-template-columns: 1fr; } .tpl-prev { position: static; } #plt-frame { height: 70vh; }
+      .tpl-fund { grid-template-columns: 1fr; } .lg-df { flex-wrap: wrap; gap: 12px 18px; } #plt-state { width: 100%; order: -1; }
       #d-list table.lg tr { grid-template-columns: 1fr auto; } #d-list td.who { grid-column: 1; } #d-list td.amtc { grid-column: 2; grid-row: 1; }
       #d-list td.hh, #d-list td.aff, #d-list td.gr { grid-column: 1 / 3; font-size: 12.5px; color: #7a7a7a; } #d-list td.hh .sm { display: inline; } #d-list td.hh .sm::before { content: ' · '; }
       #d-list td.stc { grid-column: 1 / 3; grid-row: auto; margin-top: 4px; } #d-list td.gr, #d-list td.hh.solo, #d-list td.who .sm, #d-list .gr-d { display: none; } #d-list .gr-m { display: inline; }
@@ -604,6 +620,7 @@
           <button class="lg-link" id="pl-test">Send a test to me</button>
           <details class="lg-more" id="pl-more"><summary class="lg-link">More</summary>
             <div class="lg-menu">
+              <button id="pl-tpl">Edit email template</button>
               <button id="pl-refresh">Refresh from RE now</button>
               <button id="pl-oneoff">Log one-off sends in RE</button>
               <p>Set a status on each pledge, then send. Each person gets one email covering all of their "Send in Bulk" pledges, and an Action is logged on their RE record.</p>
@@ -922,6 +939,39 @@
   <div class="lg-dh"><h2 id="pd-title">Pledge details</h2><div class="sm" id="pd-sub"></div><button class="lg-x" id="pddlg-x">Close</button></div>
   <div class="lg-db lg" id="pd-body"></div>
   <div class="lg-df"><a class="lg-link" id="pd-re" target="_blank" rel="noopener">Open constituent in RE ↗</a></div>
+</dialog>
+
+<dialog id="pltdlg" class="lg-drawer" style="width:min(1180px, 100vw)" aria-labelledby="plt-title">
+  <div class="lg-dh"><h2 id="plt-title">Reminder email template</h2><div class="sm" id="plt-sub">Used for every pledge reminder. Each donor's name and pledges fill in by themselves.</div><button class="lg-x" id="plt-x">Close</button></div>
+  <div class="lg-db lg">
+    <div id="plt-alert"></div>
+    <div class="tpl-grid">
+      <div class="tpl-form">
+        <p class="sm tpl-help">Fill-ins: <code>{salutation}</code> <code>{fy}</code> <code>{senior_year}</code> <code>{give_link}</code> <code>{venmo_link}</code> <code>{stock_link}</code>. Leave a blank line to start a new paragraph. <code>*bold*</code> makes bold text and <code>[click here](https://…)</code> makes a link.</p>
+        <div class="field"><label for="plt-subject">Subject</label><input type="text" id="plt-subject" maxlength="200"></div>
+        <div class="field"><label for="plt-opening">Opening</label><textarea id="plt-opening" rows="7" maxlength="3000"></textarea></div>
+        <div class="field"><label for="plt-due">Wording before each amount due</label><input type="text" id="plt-due" maxlength="120"></div>
+        <p class="sm tpl-note">The list of the donor's pledges goes here.</p>
+        <div class="field"><label for="plt-after">After the list</label><textarea id="plt-after" rows="7" maxlength="3000"></textarea></div>
+        <div class="field"><label for="plt-address">Mailing address</label><textarea id="plt-address" rows="3" maxlength="500"></textarea></div>
+        <div class="field"><label for="plt-closing">Closing and signature</label><textarea id="plt-closing" rows="5" maxlength="1500"></textarea></div>
+        <h3>Links</h3>
+        <div class="field"><label for="plt-give">Giving page <code>{give_link}</code></label><input type="text" id="plt-give" maxlength="600"><p class="sm">If all of a donor's pledges are to one special fund below, its own page is used instead.</p></div>
+        <div class="field"><label for="plt-venmo">Venmo <code>{venmo_link}</code></label><input type="text" id="plt-venmo" maxlength="600"></div>
+        <div class="field"><label for="plt-stock">Stock gift page <code>{stock_link}</code></label><input type="text" id="plt-stock" maxlength="600"></div>
+        <h3>Special funds</h3>
+        <p class="sm">A pledge to one of these funds is shown under its own name, linked to its page. Funds shown under the same name are added together into one line. Use <code>{fy}</code> and <code>{senior_year}</code> in fund names that change each year.</p>
+        <div id="plt-funds"></div>
+        <button class="lg-link" id="plt-addfund">Add a fund</button>
+      </div>
+      <div class="tpl-prev">
+        <div class="tpl-prev-h"><label for="plt-who">Preview for</label><select id="plt-who"></select></div>
+        <div class="tpl-subj" id="plt-psubj"></div>
+        <iframe id="plt-frame" sandbox title="Email preview"></iframe>
+      </div>
+    </div>
+  </div>
+  <div class="lg-df"><button class="lg-link" id="plt-reset">Fill in the original wording</button><span class="spacer"></span><span class="sm" id="plt-state"></span><button class="lg-link" id="plt-cancel">Cancel</button><button class="lg-go" id="plt-save">Save template</button></div>
 </dialog>
 
 <dialog id="pldlg"style="width:min(1100px, calc(100vw - 24px))">
@@ -1520,6 +1570,69 @@ async function plDetails(cid) {
 $('pl-list').addEventListener('click', e => { const a = e.target.closest('.pl-open'); if (!a) return; e.preventDefault(); plDetails(a.dataset.cid); });
 $('pddlg-x').onclick = () => $('pddlg').close();
 $('pddlg').addEventListener('click', e => { if (e.target === $('pddlg')) $('pddlg').close(); });   // click outside the panel closes it
+// ── Reminder email template editor ──
+const PLT = { tpl: null, defaults: null, dirty: false, timer: null, seq: 0, needsSql: false };
+const PLT_FIELDS = { subject: 'plt-subject', opening: 'plt-opening', due_label: 'plt-due', after: 'plt-after', address: 'plt-address', closing: 'plt-closing', give_url: 'plt-give', venmo_url: 'plt-venmo', stock_url: 'plt-stock' };
+function pltFundsHtml(funds) {
+  return funds.map((f, i) => `<div class="tpl-fund" data-i="${i}">
+    <div><label>Fund name in RE</label><input type="text" class="f-fund" value="${esc(f.fund)}" maxlength="120"></div>
+    <div><label>Shown in the email as</label><input type="text" class="f-label" value="${esc(f.label)}" maxlength="150"></div>
+    <div style="grid-column:1 / -1"><label>Its page</label><input type="text" class="f-url" value="${esc(f.url || '')}" maxlength="600" placeholder="https://…"></div>
+    <div class="opts"><label><input type="checkbox" class="f-only"${f.only_with_label ? ' checked' : ''}> Only when the donor also has another fund shown under this name</label><button class="lg-link bad f-del">Remove</button></div>
+  </div>`).join('');
+}
+function pltRead() {
+  const t = {}; for (const [k, id] of Object.entries(PLT_FIELDS)) t[k] = $(id).value;
+  t.funds = [...document.querySelectorAll('#plt-funds .tpl-fund')].map(r => ({ fund: r.querySelector('.f-fund').value, label: r.querySelector('.f-label').value, url: r.querySelector('.f-url').value, only_with_label: r.querySelector('.f-only').checked }));
+  return t;
+}
+function pltFill(t) { for (const [k, id] of Object.entries(PLT_FIELDS)) $(id).value = t[k] || ''; $('plt-funds').innerHTML = pltFundsHtml(t.funds || []); }
+function pltState(txt) { $('plt-state').textContent = txt; }
+async function pltPreview() {
+  const n = ++PLT.seq;
+  try {
+    const j = await api('POST', '/api/admin/gd/pledges/template/preview', { template: pltRead(), constituent_system_id: $('plt-who').value || null });
+    if (n !== PLT.seq) return;   // a newer preview is on its way
+    $('plt-psubj').innerHTML = `<b>Subject</b>${esc(j.subject)}`; $('plt-frame').srcdoc = j.html;
+  } catch (e) { if (n === PLT.seq) $('plt-psubj').textContent = 'Could not build the preview: ' + e.message; }
+}
+const pltChanged = () => { PLT.dirty = true; pltState('Not saved yet'); clearTimeout(PLT.timer); PLT.timer = setTimeout(pltPreview, 400); };
+async function pltOpen() {
+  try {
+    const j = await api('GET', '/api/admin/gd/pledges/template');
+    PLT.tpl = j.template; PLT.defaults = j.defaults; PLT.needsSql = !!j.needs_sql; PLT.dirty = false;
+    $('plt-alert').innerHTML = j.needs_sql ? '<div class="lg-alert bad">Run <b>sql/gd-35-pledge-template.sql</b> in Supabase first. Until then you can try changes here and see them in the preview, but not save them; reminders use the original wording.</div>' : '';
+    $('plt-save').disabled = PLT.needsSql;
+    pltFill(j.template);
+    pltState(j.custom ? `Saved${j.saved_by ? ' by ' + String(j.saved_by).split('@')[0] : ''}${j.saved_at ? ' ' + agoText(j.saved_at) : ''}` : 'Using the original wording');
+    // Preview for: people with open pledges, "Send in Bulk" first, then anyone with several pledges
+    const people = new Map();
+    for (const p of PL.items) if (p.in_query && !p.auto_pay && Number(p.due_fy) > 0) { const x = people.get(p.constituent_system_id) || { name: p.name, n: 0, bulk: false }; x.n++; x.bulk = x.bulk || p.status === 'Send in Bulk'; people.set(p.constituent_system_id, x); }
+    const list = [...people.entries()].sort((a, b) => (b[1].bulk - a[1].bulk) || (b[1].n - a[1].n) || String(a[1].name).localeCompare(String(b[1].name))).slice(0, 200);
+    $('plt-who').innerHTML = list.map(([id, x]) => `<option value="${esc(id)}">${esc(x.name)}${x.n > 1 ? ' (' + x.n + ' pledges)' : ''}${x.bulk ? ' · Send in Bulk' : ''}</option>`).join('') + '<option value="">A made-up donor</option>';
+    $('pltdlg').showModal(); pltPreview();
+  } catch (e) { toast(e.message, true); }
+}
+const pltClose = () => { if (PLT.dirty && !confirm('Close without saving your changes to the template?')) return; $('pltdlg').close(); };
+$('pl-tpl').onclick = pltOpen;
+$('plt-x').onclick = $('plt-cancel').onclick = pltClose;
+$('pltdlg').addEventListener('cancel', e => { if (PLT.dirty) { e.preventDefault(); pltClose(); } });   // Esc
+$('pltdlg').addEventListener('click', e => { if (e.target === $('pltdlg')) pltClose(); });
+$('pltdlg').addEventListener('input', e => { if (e.target.id !== 'plt-who') pltChanged(); });
+$('pltdlg').addEventListener('change', e => { if (e.target.id === 'plt-who') pltPreview(); else if (e.target.classList.contains('f-only')) pltChanged(); });
+$('plt-funds').addEventListener('click', e => { const b = e.target.closest('.f-del'); if (!b) return; b.closest('.tpl-fund').remove(); pltChanged(); });
+$('plt-addfund').onclick = () => { $('plt-funds').insertAdjacentHTML('beforeend', pltFundsHtml([{ fund: '', label: '', url: '' }])); const r = $('plt-funds').lastElementChild; r.querySelector('.f-fund').focus(); };
+$('plt-reset').onclick = () => { pltFill(PLT.defaults); pltChanged(); toast('The original wording is filled in. Save to use it.'); };
+$('plt-save').onclick = async () => {
+  const b = $('plt-save'); b.disabled = true;
+  try {
+    const j = await api('PUT', '/api/admin/gd/pledges/template', { template: pltRead() });
+    PLT.dirty = false; pltFill(j.template); pltState(j.custom ? 'Saved just now' : 'Using the original wording');
+    toast(j.custom ? 'Template saved. Reminders from now on use it.' : 'Back to the original wording.'); pltPreview();
+  } catch (e) { toast(e.message, true); }
+  b.disabled = PLT.needsSql;
+};
+
 $('pl-send').onclick = () => plOpen('bulk');
 $('pl-test').onclick = () => plOpen('test');
 

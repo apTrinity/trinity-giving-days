@@ -24,7 +24,6 @@ const { decodeCsv } = require('./giving-days-text');
 
 const STATUSES = ['Awaiting Status', 'Send Test', 'Send in Bulk', 'Sent', 'Sent One Off', 'Hold', 'Paid'];
 const FROM = () => process.env.PLEDGE_FROM || 'Trinity School Office of Advancement <trinityfund@trinityschoolnyc.org>';
-const SUBJECT = 'A Reminder About Your Pledge to Trinity School';
 
 // Trinity's constituency code hierarchy (RE code table order, Andrew 12/9/2026). A person's primary code is the highest
 // one they have. A gift query can't limit itself to the primary code, so we work it out here. Unknown codes rank last.
@@ -134,81 +133,119 @@ function foldRows(rows, fy) {
   return out;
 }
 
-// ── Email (wording carried over from the Sheet's template.gs) ────────────────
-const ONLINE_GIFT_URL = 'https://www.trinityschoolnyc.org/support-trinity/the-trinity-fund?utm_source=link&utm_medium=email&utm_campaign=pledge-reminder';
-const VENMO_URL = 'https://account.venmo.com/u/trinityfund';
-const STOCK_GIFT_URL = 'https://www.trinityschoolnyc.org/support-trinity/making-a-stock-gift';
+// ── Email template ───────────────────────────────────────────────────────────
+// Staff edit the wording, subject, links and special funds in the admin (Pledges → More → Edit email template).
+// The saved template is gd_settings.pledge_template (sql/gd-35-pledge-template.sql); anything blank, and a database
+// without the column, falls back to DEFAULT_TEMPLATE, which is the wording carried over from the Sheet's template.gs.
+//
+// Text is plain text with three marks: a blank line starts a new paragraph, *bold*, and [link text](https://…).
+// {tokens} fill in per email: {salutation}, {fy} (e.g. 2026-27), {senior_year} (e.g. 2027), and the links
+// {give_link}, {venmo_link}, {stock_link}. Everything is HTML-escaped before the marks are applied.
+//
+// Special funds: a pledge whose fund matches one (first 40 characters, since RE query output cuts descriptions there)
+// is shown under that fund's label, linked to its page. Funds with the same label are added together into one line.
+// "only_with_label" funds join their label only when the person also has another fund with that label (an Annual
+// Fund pledge is folded into the senior gift only for senior parents); otherwise they're listed on their own.
+const DEFAULT_TEMPLATE = {
+  subject: 'A Reminder About Your Pledge to Trinity School',
+  opening: "Dear {salutation},\n\nThank you again for your {fy} pledge to Trinity School. Your support is deeply appreciated.\n\nTrinity's fiscal year closes on June 30th, and a summary of your commitment can be found below.",
+  due_label: 'Total due by June 30th:',
+  after: "Please [click here]({give_link}) to make your gift online or you can Venmo us [@TrinityFund]({venmo_link}). To make a gift of stock, please [click here]({stock_link}). If you'd like instructions for wiring your gift, please let us know by return email. If you are mailing a check, it can be made out to Trinity School and mailed to us at:",
+  address: 'Trinity School Advancement Office\n139 West 91st Street\nNew York, NY 10024',
+  closing: 'Thank you, again, for your generosity and support.\n\nGratefully,\n\n*The Trinity Advancement Office*',
+  give_url: 'https://www.trinityschoolnyc.org/support-trinity/the-trinity-fund?utm_source=link&utm_medium=email&utm_campaign=pledge-reminder',
+  venmo_url: 'https://account.venmo.com/u/trinityfund',
+  stock_url: 'https://www.trinityschoolnyc.org/support-trinity/making-a-stock-gift',
+  funds: [
+    { fund: 'Trinity Class of {senior_year} Financial Aid Endowment', label: 'The Families of the Class of {senior_year} Gift', url: 'https://www.trinityschoolnyc.org/support-trinity/senior-class-gift' },
+    { fund: '{fy} Annual Fund', label: 'The Families of the Class of {senior_year} Gift', url: 'https://www.trinityschoolnyc.org/support-trinity/senior-class-gift', only_with_label: true },
+    { fund: 'RGI - Annual Fund {fy}', label: 'Reunion Giving Initiative', url: 'https://www.trinityschoolnyc.org/support-trinity/reunion-giving-initiative' },
+    { fund: 'RGI - Reunion Initiative for Financial Aid Endowment', label: 'Reunion Giving Initiative', url: 'https://www.trinityschoolnyc.org/support-trinity/reunion-giving-initiative' },
+    { fund: 'Myles B. Amend Endowment for Financial Aid', label: 'Myles B. Amend Endowment for Financial Aid', url: 'https://www.trinityschoolnyc.org/the-myles-b-amend-endowment-for-financial-aid' },
+  ],
+};
 // RE query output cuts descriptions at 40 characters, so funds are compared on their first 40 characters.
 const same40 = (a, b) => txt(a).slice(0, 40).trim().toLowerCase() === txt(b).slice(0, 40).trim().toLowerCase();
-// Funds with their own label and giving page; funds sharing a group are summed into one block. Fund names that carry
-// the year follow the fiscal year by themselves.
-function fundOverrides(fy) {
-  return [
-    { fund: `Trinity Class of ${fy.endYear} Financial Aid Endowment`, group: 'senior', label: `The Families of the Class of ${fy.endYear} Gift`, url: 'https://www.trinityschoolnyc.org/support-trinity/senior-class-gift' },
-    { fund: `RGI - Annual Fund ${fy.label}`, group: 'rgi', label: 'Reunion Giving Initiative', url: 'https://www.trinityschoolnyc.org/support-trinity/reunion-giving-initiative' },
-    { fund: 'RGI - Reunion Initiative for Financial Aid Endowment', group: 'rgi', label: 'Reunion Giving Initiative', url: 'https://www.trinityschoolnyc.org/support-trinity/reunion-giving-initiative' },
-    { fund: 'Myles B. Amend Endowment for Financial Aid', group: 'amend', label: 'Myles B. Amend Endowment for Financial Aid', url: 'https://www.trinityschoolnyc.org/the-myles-b-amend-endowment-for-financial-aid' },
-  ];
-}
-// Funds that join a group ONLY when the person already has a pledge in it (an Annual Fund pledge is not folded into
-// the senior gift for parents who aren't senior parents).
-const conditionalGroups = fy => [{ fund: `${fy.label} Annual Fund`, group: 'senior' }];
+const TPL_TEXT = { subject: 200, opening: 3000, due_label: 120, after: 3000, address: 500, closing: 1500 };
+const TPL_URLS = ['give_url', 'venmo_url', 'stock_url'];
+const MAX_FUNDS = 30;
+const keepLines = (v, max) => typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]/g, ' ').trim().slice(0, max) : '';
+const okUrl = v => { const u = keepLines(v, 600).replace(/\s/g, ''); return /^https:\/\/[^\s"'<>]+$/i.test(u) ? u : ''; };
 
-function buildEmailHtml(salutation, pledges, fy) {
-  const overrides = fundOverrides(fy), conds = conditionalGroups(fy);
+// Anything an admin page sends, made safe and complete: blanks and bad links fall back to the default.
+function sanitizeTemplate(input) {
+  const src = input && typeof input === 'object' && !Array.isArray(input) ? input : {};
+  const out = {};
+  for (const [k, max] of Object.entries(TPL_TEXT)) out[k] = keepLines(src[k], max) || DEFAULT_TEMPLATE[k];
+  out.subject = out.subject.replace(/\s+/g, ' ');
+  for (const k of TPL_URLS) out[k] = okUrl(src[k]) || DEFAULT_TEMPLATE[k];
+  out.funds = Array.isArray(src.funds)
+    ? src.funds.slice(0, MAX_FUNDS).map(f => ({ fund: keepLines(f && f.fund, 120).replace(/\s+/g, ' '), label: keepLines(f && f.label, 150).replace(/\s+/g, ' '), url: okUrl(f && f.url), ...(f && f.only_with_label ? { only_with_label: true } : {}) }))
+      .filter(f => f.fund && f.label)
+    : DEFAULT_TEMPLATE.funds.map(f => ({ ...f }));
+  return out;
+}
+const sameTemplate = (a, b) => JSON.stringify(sanitizeTemplate(a)) === JSON.stringify(sanitizeTemplate(b));
+
+const fill = (t, vars) => String(t).replace(/\{(\w+)\}/g, (m, k) => (k in vars ? vars[k] : m));
+// Plain text with the three marks -> safe HTML. Tokens are filled first so [click here]({give_link}) becomes a link.
+function renderText(t, vars, { paragraphs = true, pStyle = '' } = {}) {
+  const escT = v => String(v == null ? '' : v).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));   // apostrophes stay as they are
+  let h = fill(escT(t), Object.fromEntries(Object.entries(vars).map(([k, v]) => [k, escT(v)])));
+  h = h.replace(/\[([^\]\n]+)\]\((https:\/\/[^)\s]+|mailto:[^)\s]+)\)/g, (m, label, url) => `<a href="${url}">${label}</a>`);
+  h = h.replace(/\*([^*\n]+)\*/g, '<strong>$1</strong>');
+  if (!paragraphs) return h.replace(/\n/g, '<br>');
+  return h.split(/\n\s*\n/).map(x => x.trim()).filter(Boolean).map(x => `<p${pStyle ? ` style="${pStyle}"` : ''}>${x.replace(/\n/g, '<br>')}</p>`).join('\n  ');
+}
+
+function buildEmailHtml(salutation, pledges, fy, tpl = DEFAULT_TEMPLATE) {
+  const t = sanitizeTemplate(tpl);
+  const base = { fy: fy.label, senior_year: String(fy.endYear) };
+  const funds = t.funds.map(f => ({ ...f, fund: fill(f.fund, base), label: fill(f.label, base) }));
   const groups = {}, conditional = [], regular = [];
   for (const p of pledges) {
     const fund = p.fund || p.campaign || 'Trinity School';
-    const o = overrides.find(x => same40(x.fund, fund)), c = conds.find(x => same40(x.fund, fund));
-    if (o) { (groups[o.group] = groups[o.group] || { label: o.label, url: o.url, due: 0 }).due += Number(p.due_fy || 0); }
-    else if (c) conditional.push({ p, group: c.group });
-    else regular.push(p);
+    const f = funds.find(x => same40(x.fund, fund));
+    if (!f) regular.push(p);
+    else if (f.only_with_label) conditional.push({ p, f });
+    else (groups[f.label] = groups[f.label] || { label: f.label, url: f.url, due: 0 }).due += Number(p.due_fy || 0);
   }
-  for (const { p, group } of conditional) { if (groups[group]) groups[group].due += Number(p.due_fy || 0); else regular.push(p); }
+  for (const { p, f } of conditional) { if (groups[f.label]) groups[f.label].due += Number(p.due_fy || 0); else regular.push(p); }
   const gv = Object.values(groups);
-  const giveUrl = gv.length === 1 && !regular.length ? gv[0].url : ONLINE_GIFT_URL;
-  const block = (title, due) => `
+  const vars = { ...base, salutation: salutation || 'Friend', give_link: gv.length === 1 && !regular.length && gv[0].url ? gv[0].url : t.give_url, venmo_link: t.venmo_url, stock_link: t.stock_url };
+  const due = esc(fill(t.due_label, vars));
+  const block = (title, amount) => `
       <div style="padding:12px 0;border-bottom:1px solid #e8e8e8;">
         <div style="font-weight:bold;font-size:14px;">${title}</div>
-        <div style="margin-top:4px;">Total due by June 30th: <strong>${fmtMoney(due)}</strong></div>
+        <div style="margin-top:4px;">${due} <strong>${fmtMoney(amount)}</strong></div>
       </div>`;
-  const blocks = gv.map(g => block(`<a href="${esc(g.url)}" style="color:#333;">${esc(g.label)}</a>`, g.due))
+  const blocks = gv.map(g => block(g.url ? `<a href="${esc(g.url)}" style="color:#333;">${esc(g.label)}</a>` : esc(g.label), g.due))
     .concat(regular.map(p => block(esc(p.fund || p.campaign || 'Trinity School'), p.due_fy)));
   return `<!DOCTYPE html>
 <html>
 <body style="font-family:Arial,sans-serif;font-size:14px;color:#333;max-width:600px;margin:0 auto;padding:24px;">
 
-  <p>Dear ${esc(salutation)},</p>
-
-  <p>Thank you again for your ${esc(fy.label)} pledge to Trinity School. Your support is deeply appreciated.</p>
-
-  <p>Trinity's fiscal year closes on June 30th, and a summary of your commitment can be found below.</p>
+  ${renderText(t.opening, vars)}
 
   <div style="margin:20px 0;border-top:1px solid #e8e8e8;">
     ${blocks.join('')}
   </div>
 
-  <p>Please <a href="${esc(giveUrl)}">click here</a> to make your gift online or you can Venmo us <a href="${VENMO_URL}">@TrinityFund</a>. To make a gift of stock, please <a href="${STOCK_GIFT_URL}">click here</a>. If you'd like instructions for wiring your gift, please let us know by return email. If you are mailing a check, it can be made out to Trinity School and mailed to us at:</p>
+  ${renderText(t.after, vars)}
 
   <p style="margin-left:20px;">
-    Trinity School Advancement Office<br>
-    139 West 91st Street<br>
-    New York, NY 10024
+    ${renderText(t.address, vars, { paragraphs: false })}
   </p>
 
-  <p>Thank you, again, for your generosity and support.</p>
-
-  <p style="margin-top:28px;">
-    Gratefully,<br><br>
-    <strong>The Trinity Advancement Office</strong>
-  </p>
+  ${renderText(t.closing, vars)}
 
 </body>
 </html>`;
 }
 
 // One email per person for the given pledges (all of one status). Pure.
-function buildEmails(pledges, fy) {
+function buildEmails(pledges, fy, tpl = DEFAULT_TEMPLATE) {
+  const t = sanitizeTemplate(tpl), subject = fill(t.subject, { fy: fy.label, senior_year: String(fy.endYear) });
   const byPerson = new Map();
   for (const p of pledges) { if (!byPerson.has(p.constituent_system_id)) byPerson.set(p.constituent_system_id, []); byPerson.get(p.constituent_system_id).push(p); }
   const emails = [], skipped = [];
@@ -216,10 +253,10 @@ function buildEmails(pledges, fy) {
     const first = ps[0];
     if (!first.email1) { skipped.push({ constituent_system_id: cid, name: first.name, gift_ids: ps.map(p => p.gift_id), reason: 'No Email 1 in RE' }); continue; }
     emails.push({ constituent_system_id: cid, constituent_id: first.constituent_id, name: first.name, salutation: first.salutation,
-      to: first.email1, cc: first.email2 || null, subject: SUBJECT, gift_ids: ps.map(p => p.gift_id),
+      to: first.email1, cc: first.email2 || null, subject, gift_ids: ps.map(p => p.gift_id),
       summary: ps.map(p => ({ fund: p.fund || p.campaign || 'Trinity School', due_fy: p.due_fy })),
       total_due: Math.round(ps.reduce((s, p) => s + Number(p.due_fy || 0), 0) * 100) / 100,
-      html: buildEmailHtml(first.salutation, ps, fy) });
+      html: buildEmailHtml(first.salutation, ps, fy, t) });
   }
   emails.sort((a, b) => String(a.name).localeCompare(String(b.name)));
   return { emails, skipped };
@@ -331,7 +368,47 @@ module.exports = function mountPledges(app, { supabase, requireAdmin, skyRequest
     return rows.filter(p => !p.auto_pay);
   }
 
+  // The saved email template, or the default when none is saved or sql/gd-35 hasn't been run.
+  const noTemplateColumn = err => err && /pledge_template/.test(err.message || '');
+  async function loadTemplate() {
+    const { data, error } = await supabase.from('gd_settings').select('pledge_template').eq('id', 1).single();
+    if (error) { if (noTemplateColumn(error)) return { template: sanitizeTemplate(DEFAULT_TEMPLATE), custom: false, needs_sql: true }; throw error; }
+    const saved = data && data.pledge_template;
+    return { template: sanitizeTemplate(saved || DEFAULT_TEMPLATE), custom: !!saved, saved_at: saved && saved._saved_at, saved_by: saved && saved._saved_by };
+  }
+
   // ── Routes ──────────────────────────────────────────────────────────────────
+  app.get('/api/admin/gd/pledges/template', requireAdmin, async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try { res.json({ ...(await loadTemplate()), defaults: sanitizeTemplate(DEFAULT_TEMPLATE), fy: fiscalYear() }); } catch (err) { res.status(500).json({ error: err.message }); }
+  });
+  // Save. A template that matches the default is stored as "none", so later changes to the default reach it.
+  app.put('/api/admin/gd/pledges/template', requireAdmin, async (req, res) => {
+    const next = sanitizeTemplate(req.body && req.body.template);
+    const isDefault = sameTemplate(next, DEFAULT_TEMPLATE);
+    const { error } = await supabase.from('gd_settings').update({ pledge_template: isDefault ? null : { ...next, _saved_at: new Date().toISOString(), _saved_by: who(req) } }).eq('id', 1);
+    if (error) return res.status(noTemplateColumn(error) ? 409 : 500).json({ error: noTemplateColumn(error) ? 'Run sql/gd-35-pledge-template.sql in Supabase first.' : error.message });
+    console.log('[GD] Pledge reminder template', isDefault ? 'reset to the original' : 'saved', 'by', who(req));
+    res.json({ ok: true, template: next, custom: !isDefault });
+  });
+  // Preview an unsaved template for one person's open pledges (or a made-up donor). Nothing is saved or sent.
+  app.post('/api/admin/gd/pledges/template/preview', requireAdmin, async (req, res) => {
+    try {
+      const fy = fiscalYear(), cid = req.body && req.body.constituent_system_id;
+      let ps = [];
+      if (cid) {
+        const { data } = await supabase.from('gd_pledges').select('*').eq('constituent_system_id', String(cid)).eq('in_query', true);
+        ps = (data || []).filter(p => Number(p.due_fy) > 0);
+      }
+      if (!ps.length) ps = [
+        { constituent_system_id: 'sample', name: 'Sample Donor', salutation: 'Sample', email1: 'sample@example.org', fund: `${fy.label} Annual Fund`, due_fy: 2500, gift_id: 's1' },
+        { constituent_system_id: 'sample', name: 'Sample Donor', salutation: 'Sample', email1: 'sample@example.org', fund: 'Myles B. Amend Endowment for Financial Aid', due_fy: 1000, gift_id: 's2' },
+      ];
+      const e = buildEmails(ps.map(p => ({ ...p, email1: p.email1 || 'none@example.org' })), fy, req.body && req.body.template).emails[0];
+      res.json({ subject: e.subject, html: e.html, name: e.name });
+    } catch (err) { res.status(500).json({ error: err.message }); }
+  });
+
   app.get('/api/admin/gd/pledges', requireAdmin, async (req, res) => {
     try {
       const items = await fetchAll(() => supabase.from('gd_pledges').select('*').order('name').order('gift_id'));
@@ -371,7 +448,7 @@ module.exports = function mountPledges(app, { supabase, requireAdmin, skyRequest
     try {
       const mode = req.body && req.body.mode === 'test' ? 'test' : 'bulk';
       const pledges = await loadByStatus(mode === 'test' ? 'Send Test' : 'Send in Bulk', { test: mode === 'test' });
-      const out = buildEmails(pledges, fiscalYear());
+      const out = buildEmails(pledges, fiscalYear(), (await loadTemplate()).template);
       if (mode === 'test') out.emails.forEach(e => { e.real_to = e.to; e.real_cc = e.cc; e.to = who(req); e.cc = null; e.subject = '[TEST] ' + e.subject; });
       res.json({ mode, ...out });
     } catch (err) { res.status(500).json({ error: missingTable(err) ? 'Run sql/gd-33-pledge-reminders.sql in Supabase first.' : err.message }); }
@@ -388,12 +465,14 @@ module.exports = function mountPledges(app, { supabase, requireAdmin, skyRequest
     if (!asked.length) return res.status(400).json({ error: 'No emails to send.' });
     let pledges;
     try { pledges = await loadByStatus(mode === 'test' ? 'Send Test' : 'Send in Bulk', { test: mode === 'test' }); } catch (err) { return res.status(500).json({ error: err.message }); }
+    let tpl;
+    try { tpl = (await loadTemplate()).template; } catch (err) { return res.status(500).json({ error: err.message }); }
     const fy = fiscalYear(), byGift = new Map(pledges.map(p => [p.gift_id, p]));
     const jobs = [];
     for (const a of asked) {
       const ps = (Array.isArray(a.gift_ids) ? a.gift_ids : []).map(String).map(id => byGift.get(id)).filter(p => p && p.constituent_system_id === String(a.constituent_system_id));
       if (!ps.length) continue;
-      const built = buildEmails(ps, fy).emails[0]; if (!built) continue;
+      const built = buildEmails(ps, fy, tpl).emails[0]; if (!built) continue;
       const html = typeof a.html === 'string' && a.html.trim() ? a.html.slice(0, 200000) : built.html;
       jobs.push({ ...built, html });
     }
@@ -489,4 +568,4 @@ module.exports = function mountPledges(app, { supabase, requireAdmin, skyRequest
   });
 };
 
-module.exports._test = { foldRows, buildEmails, buildEmailHtml, fiscalYear, primaryCode, mapColumns, scheduleSlot };
+module.exports._test = { foldRows, buildEmails, buildEmailHtml, sanitizeTemplate, DEFAULT_TEMPLATE, fiscalYear, primaryCode, mapColumns, scheduleSlot };
