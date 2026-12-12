@@ -511,6 +511,8 @@ const adminAuth = ADMIN_AUTH_PARENTS
   : { client: supabase, url: process.env.SUPABASE_URL, anonKey: process.env.SUPABASE_ANON_KEY,
       anonName: 'SUPABASE_ANON_KEY', label: 'main' };
 console.log(`[admin auth] logins use the ${adminAuth.label} Supabase project.`);
+// Roles (Owner / Staff), two-step sign-in, activity log and the Team page. The team list lives in the main project.
+const adminAccess = require('./admin-access')({ supabase, authClient: adminAuth.client || supabase });
 
 // In-memory cache for the parents leaderboard — served on Supabase outage
 let parentsLeaderboardCache = null;
@@ -2627,6 +2629,7 @@ app.get('/api/admin/config', (req, res) => {
   res.json({
     supabaseUrl:     adminAuth.url,
     supabaseAnonKey: adminAuth.anonKey,
+    mfa:             adminAccess.mfaRequired('owner'),   // two-step is on for Owners; the page asks the server whether this person needs the code
   });
 });
 
@@ -2639,7 +2642,8 @@ async function requireAdmin(req, res, next) {
   if (error || !user) { securityWatch.adminUnauthorized(req); return res.status(401).json({ error: 'Invalid or expired session.' }); }
 
   // Allowlist: a valid Supabase login is NOT enough (anyone could sign up with the public anon key).
-  // ADMIN_EMAILS = comma-separated staff emails. Unset or empty = nobody gets in (fail closed).
+  // ADMIN_EMAILS = the Owners (comma-separated). Unset or empty = nobody gets in (fail closed).
+  // Staff come from the Team page (admin-access.js); they can do only what admin-access.js lists for Staff.
   const allowed = (process.env.ADMIN_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
   const email = String(user.email || '').toLowerCase();
   const confirmed = !!(user.email_confirmed_at || user.confirmed_at);   // blocks claiming a staff address by sign-up
@@ -2648,15 +2652,26 @@ async function requireAdmin(req, res, next) {
     securityWatch.notConfigured();
     return res.status(503).json({ error: 'Admin access is not configured.' });
   }
-  if (!email || !confirmed || !allowed.includes(email)) {
+  const role = email && confirmed ? await adminAccess.roleFor(email) : null;
+  if (!role) {
     console.warn(`[admin auth] refused ${email || 'no-email'} (${user.id}) on ${req.method} ${req.path}`);
     securityWatch.adminRefused(req, user);
     return res.status(403).json({ error: 'Not authorized.' });
   }
+  // Two-step sign-in: the session must have passed the 6-digit app code (ADMIN_MFA=off turns this off).
+  if (!adminAccess.mfaOk(auth.slice(7), role)) return res.status(401).json({ error: 'Two-step sign-in is needed. Please sign in again.', mfa: true });
+  if (!adminAccess.allowed(role, req.method, req.path)) {
+    console.warn(`[admin auth] ${email} (${role}) not allowed: ${req.method} ${req.path}`);
+    adminAccess.refused(req, email, role);
+    return res.status(403).json({ error: 'Staff cannot do this. Ask an Owner.' });
+  }
   req.user = user;
+  req.adminRole = role;
+  adminAccess.track(req, res, email, role);   // activity log: every change and every full-list download
   securityWatch.adminData(req);   // emails if the big data lists are pulled over and over (scraping)
   next();
 }
+adminAccess.mount(app, requireAdmin);   // /api/admin/me, /team, /activity
 
 // SKY API usage log: GET /api/admin/sky-usage, read by public/admin-sky-usage.html
 try { skyUsage.mount(app, { supabase, requireAdmin, backgroundAllowed }); }

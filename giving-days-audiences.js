@@ -149,6 +149,9 @@ module.exports = function mountGivingDaysAudiences(app, { supabase, requireAdmin
     giving_ytd: d.giving_ytd != null ? Number(d.giving_ytd) : null,
   });
 
+  // Personal-link codes go to Owners only (a code opens the donor's own page and links gifts to them); Staff get null.
+  const donorFor = (req, d) => { const o = donorOut(d); if (req.adminRole !== 'owner') o.token = null; return o; };
+
   // Donor list, 50 a page, sorted by last name; q filters by name, email or RE ID.
   const DONOR_PAGE = 50;
   app.get('/api/admin/gd/donors', requireAdmin, async (req, res) => {
@@ -168,7 +171,7 @@ module.exports = function mountGivingDaysAudiences(app, { supabase, requireAdmin
       let { data, error, count } = await run(COLS);
       if (error && error.code === '42703') ({ data, error, count } = await run(BASE));
       if (error) throw error;
-      res.json({ donors: data.map(donorOut), total: count != null ? count : data.length, page, page_size: DONOR_PAGE });
+      res.json({ donors: data.map(d => donorFor(req, d)), total: count != null ? count : data.length, page, page_size: DONOR_PAGE });
     } catch (err) { fail(res, err); }
   });
 
@@ -202,7 +205,7 @@ module.exports = function mountGivingDaysAudiences(app, { supabase, requireAdmin
       res.json({
         donors: rows.map(d => {
           const g = given.get(d.id) || { total: 0, n: 0, test: 0, off_total: 0, off_n: 0 };
-          return { ...donorOut(d), household: d.household_re_id || d.re_id, active: d.active !== false, gift_total: g.total, gift_count: g.n, offline_total: g.off_total, offline_count: g.off_n, test_gifts: g.test };
+          return { ...donorFor(req, d), household: d.household_re_id || d.re_id, active: d.active !== false, gift_total: g.total, gift_count: g.n, offline_total: g.off_total, offline_count: g.off_n, test_gifts: g.test };
         }),
       });
     } catch (err) { fail(res, err); }

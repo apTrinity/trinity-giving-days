@@ -20,6 +20,16 @@
     .wordmark { font-size: 13px; font-weight: 800; letter-spacing: .18em; text-transform: uppercase; color: var(--yellow); }
     .login-header h1 { color: #fff; font-size: 17px; font-weight: 600; margin-top: 8px; }
     .login-body { padding: 28px 32px 32px; }
+    .step-say { font-size: 14.5px; line-height: 1.5; margin-bottom: 16px; }
+    .step-hint { font-size: 12.5px; color: var(--mute); text-align: center; margin: 4px 0 16px; word-break: break-all; }
+    #enroll-qr { display: block; margin: 4px auto 8px; background: #fff; }
+    .step-out { display: block; margin: 14px auto 0; font-size: 13px; }
+    #tm-list, #tm-log { overflow-x: auto; }
+    .tm-add { padding: 20px 0 6px; border-bottom: 1px solid #e3e1dc; }
+    .tm-add label { display: block; font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #8b8b8b; margin-bottom: 8px; }
+    .tm-add .hint { margin-top: 10px; max-width: 720px; }
+    .tm-h { font: 600 22px/1.2 var(--serif); color: var(--navy); margin-top: 36px; }
+    #tm-list td .sm, #tm-log td .sm { display: block; font-size: 12.5px; }
 
     /* Layout */
     #app { display: none; }
@@ -483,11 +493,37 @@
 <div id="login-screen">
   <div class="login-card">
     <div class="login-header"><div class="wordmark">Trinity School</div><h1>Giving Days Admin</h1></div>
-    <div class="login-body">
+    <div class="login-body" id="step-login">
       <div class="field"><label for="login-email">Email</label><input type="email" id="login-email" autocomplete="email" placeholder="you@trinityschoolnyc.org"></div>
       <div class="field"><label for="login-password">Password</label><input type="password" id="login-password" autocomplete="current-password"></div>
       <button class="btn" id="login-btn" style="width:100%">Sign In</button>
       <div class="err" id="login-error"></div>
+    </div>
+    <!-- Set a password: opened from the link in a Team page invite or "Send new link" email -->
+    <div class="login-body" id="step-pw" hidden>
+      <p class="step-say"><b>Choose your password</b> for the giving admin. Use at least 12 characters.</p>
+      <div class="field"><label for="new-pw">New password</label><input type="password" id="new-pw" autocomplete="new-password"></div>
+      <div class="field"><label for="new-pw2">Type it again</label><input type="password" id="new-pw2" autocomplete="new-password"></div>
+      <button class="btn" id="new-pw-btn" style="width:100%">Save password</button>
+      <div class="err" id="pw-error"></div>
+    </div>
+    <!-- Two-step sign-in, first time: scan the code with a phone app -->
+    <div class="login-body" id="step-enroll" hidden>
+      <p class="step-say"><b>Set up two-step sign-in.</b> On your phone, open a code app such as Google Authenticator or Microsoft Authenticator, tap <b>+</b>, and scan this code.</p>
+      <img id="enroll-qr" alt="Code to scan with your phone's code app" width="180" height="180">
+      <p class="step-hint">Can't scan it? In the app, choose to enter a key and type: <code id="enroll-secret"></code></p>
+      <div class="field"><label for="enroll-code">6-digit code the app shows</label><input id="enroll-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
+      <button class="btn" id="enroll-btn" style="width:100%">Turn on two-step sign-in</button>
+      <div class="err" id="enroll-error"></div>
+      <button class="link step-out">Sign out</button>
+    </div>
+    <!-- Two-step sign-in, every time after that -->
+    <div class="login-body" id="step-code" hidden>
+      <p class="step-say">Enter the 6-digit code from the code app on your phone.</p>
+      <div class="field"><label for="mfa-code">Code</label><input id="mfa-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6"></div>
+      <button class="btn" id="mfa-btn" style="width:100%">Continue</button>
+      <div class="err" id="code-error"></div>
+      <button class="link step-out">Sign out</button>
     </div>
   </div>
 </div>
@@ -511,13 +547,14 @@
       <button class="tab sub" data-tab="settings">Campaign settings</button>
       <div class="grp">Platform</div>
       <button class="tab" data-tab="re">Integration settings</button>
-      <a class="nav-link" href="/admin-sky-usage.html" target="_blank" rel="noopener">SKY API usage</a>
+      <button class="tab" data-tab="team" hidden>Team</button>
+      <a class="nav-link" id="nav-sky" href="/admin-sky-usage.html" target="_blank" rel="noopener">SKY API usage</a>
     </nav>
     <div class="side-foot">
       <div class="mode" id="mode-banner">Checking payment mode…</div>
       <span id="nav-email"></span>
       <button class="link" id="signout">Sign out</button>
-      <a href="/admin">Parents campaign admin</a>
+      <a href="/admin" id="nav-parents">Parents campaign admin</a>
     </div>
     </div>
   </aside>
@@ -745,6 +782,34 @@
         <div class="rc-bar"><input type="text" id="qt-id" value="-648898" style="width:130px" aria-label="Query ID"><button class="btn small" id="qt-run">Test query</button></div>
         <div id="qt-out"></div>
       </details>
+    </section>
+
+    <section class="panel ledger" id="panel-team">
+      <div class="lg-top">
+        <div><div class="lg-eyebrow">Platform</div><h2 class="lg-h1">Team</h2><p class="lg-say">Who can sign in to this admin, and a record of every change made in it.</p></div>
+        <div class="lg-act">
+          <button class="lg-link" id="tm-refresh">Refresh</button>
+          <details class="lg-more"><summary class="lg-link">How this works</summary>
+            <div class="lg-menu" style="min-width:340px">
+              <p style="border:0;margin:0"><b>Owners</b> can do everything. They are set on Render (ADMIN_EMAILS), not here.</p>
+              <p><b>Staff</b> can work with gifts (view, edit, link, delete), view monthly gifts and constituents, do everything on Pledges (including sending reminders), and edit challenges, audiences and campaign settings. They cannot see Integration settings, the Trinity Fund form editor, SKY API usage or this page, download full donor lists, or see donors' personal links.</p>
+              <p>Staff sign in with a password. Owners also enter a 6-digit code from a phone app. Removing someone signs them out at once and locks their login. You get an email whenever someone is added or removed.</p>
+            </div></details>
+        </div>
+      </div>
+      <div class="tm-add">
+        <label for="tm-email">Add a Staff member</label>
+        <div style="display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap">
+          <input type="email" id="tm-email" class="lg-find" style="margin:0;width:300px;max-width:100%" placeholder="name@trinityschoolnyc.org" autocomplete="off">
+          <button class="lg-go" id="tm-add">Add and send invite<span>→</span></button>
+        </div>
+        <p class="hint">They get an email with a link to choose a password, then sign in with their email and that password. The link works once and expires after about an hour; "Send new link" sends another.</p>
+        <div id="tm-msg"></div>
+      </div>
+      <div id="tm-list"><p class="lg-say">Loading…</p></div>
+      <h3 class="tm-h">Activity</h3>
+      <p class="hint" style="margin-top:4px">Every change made in the admin, and every full-list download, newest first (last 200).</p>
+      <div id="tm-log"></div>
     </section>
 
     <section class="panel active ledger" id="panel-gifts">
@@ -1001,7 +1066,7 @@
     <div><label>Current parent of grade</label><div class="chips gradechips" id="dd-grades"></div></div>
     <div><label>Affiliations</label><div class="chips gradechips" id="dd-tags"></div>
       <p class="hint" style="margin-top:6px">Changes here are kept when the Raiser's Edge data is re-imported, except the class year, grades, last year's gift and asks, which a re-import resets.</p></div>
-    <div><label>Personal link</label><a id="dd-link" target="_blank" rel="noopener" style="font-size:14px;word-break:break-all"></a></div>
+    <div id="dd-link-row"><label>Personal link</label><a id="dd-link" target="_blank" rel="noopener" style="font-size:14px;word-break:break-all"></a></div>
     <div class="err" id="dd-error"></div>
   </div>
   <div class="lg-df"><a class="lg-link" id="dd-re" target="_blank" rel="noopener">Open in RE ↗</a><button class="lg-link" id="dd-copy">Copy link</button><span class="spacer"></span><button class="lg-link" id="dd-cancel">Cancel</button><button class="lg-go" id="dd-save">Save</button></div>
@@ -1139,32 +1204,133 @@ async function api(method, path, body) {
   if (!session) { location.reload(); throw new Error('Signed out'); }
   const r = await fetch(path, { method, headers: { Authorization: 'Bearer ' + session.access_token, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
   const j = await r.json().catch(() => ({}));
+  if (r.status === 401 && j.mfa) { location.reload(); throw new Error('Two-step sign-in needed'); }   // session lost its two-step check: sign in again
   if (!r.ok) throw new Error(j.error || 'Request failed (' + r.status + ')');
   return j;
 }
 
-// ── Login (same Supabase accounts as the parents admin) ──
+// ── Sign-in: password, then the 6-digit code from a phone app (two-step), then the sections this person's role can use ──
+// A link from a Team page email arrives as #access_token=…&type=invite (or type=recovery); read it before Supabase clears it.
+const LINK = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+let CFG = {}, ROLE = null, CODE_FACTOR = null, ENROLL_FACTOR = null, PW_AFTER = false;
 async function init() {
   let cfg;
   try { cfg = await fetch('/api/admin/config').then(r => r.json()); } catch { return loginErr('Could not reach the server.'); }
   if (cfg.error) return loginErr(cfg.error);
+  CFG = cfg;
   sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
-  const { data: { session } } = await sb.auth.getSession();
-  if (session) enter(session.user.email);
   $('login-btn').onclick = login;
   $('login-email').addEventListener('keydown', e => { if (e.key === 'Enter') $('login-password').focus(); });
   $('login-password').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
-  $('signout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  const signOut = async () => { await sb.auth.signOut(); location.replace(location.pathname); };
+  $('signout').onclick = signOut;
+  document.querySelectorAll('.step-out').forEach(b => b.onclick = signOut);
+  $('new-pw-btn').onclick = savePassword;
+  $('new-pw2').addEventListener('keydown', e => { if (e.key === 'Enter') savePassword(); });
+  $('enroll-btn').onclick = () => verifyCode(ENROLL_FACTOR, 'enroll-code', 'enroll');
+  $('enroll-code').addEventListener('keydown', e => { if (e.key === 'Enter') $('enroll-btn').click(); });
+  $('mfa-btn').onclick = () => verifyCode(CODE_FACTOR, 'mfa-code', 'code');
+  $('mfa-code').addEventListener('keydown', e => { if (e.key === 'Enter') $('mfa-btn').click(); });
+  if (LINK.error_description || LINK.error) {   // an expired or already-used link
+    history.replaceState(null, '', location.pathname);
+    loginErr(/expired|invalid/i.test(LINK.error_description || LINK.error_code || '')
+      ? 'That link has expired or was already used. Ask an Owner to send a new one from the Team page.' : String(LINK.error_description || LINK.error).replace(/\+/g, ' '));
+  }
+  const { data: { session } } = await sb.auth.getSession();
+  if (session && (LINK.type === 'invite' || LINK.type === 'recovery')) {
+    history.replaceState(null, '', location.pathname);
+    // Someone who already has two-step sign-in must pass it before Supabase lets them change the password.
+    const { data: f } = await sb.auth.mfa.listFactors();
+    if (CFG.mfa && f && (f.totp || []).length) { PW_AFTER = true; return gate(session.user.email); }
+    return showStep('pw');
+  }
+  if (session) gate(session.user.email);
 }
-function loginErr(m) { const e = $('login-error'); e.textContent = m; e.style.display = 'block'; }
+function showStep(name) {
+  ['login', 'pw', 'enroll', 'code'].forEach(s => { $('step-' + s).hidden = s !== name; });
+  $('login-screen').style.display = ''; $('app').style.display = 'none';
+  const first = { login: 'login-email', pw: 'new-pw', enroll: 'enroll-code', code: 'mfa-code' }[name];
+  setTimeout(() => $(first).focus(), 0);
+}
+function stepErr(id, m) { const e = $(id); e.textContent = m; e.style.display = m ? 'block' : 'none'; }
+function loginErr(m) { stepErr('login-error', m); }
 async function login() {
-  const btn = $('login-btn'); $('login-error').style.display = 'none'; btn.disabled = true; btn.textContent = 'Signing in…';
+  const btn = $('login-btn'); stepErr('login-error', ''); btn.disabled = true; btn.textContent = 'Signing in…';
   const { data, error } = await sb.auth.signInWithPassword({ email: $('login-email').value.trim(), password: $('login-password').value });
-  if (error) { loginErr(error.message); btn.disabled = false; btn.textContent = 'Sign In'; return; }
-  enter(data.user.email);
+  btn.disabled = false; btn.textContent = 'Sign In';
+  if (error) return loginErr(error.message);
+  gate(data.user.email);
+}
+// Does the server want the 6-digit code from this person? (Owners yes; Staff no, unless ADMIN_MFA=all.)
+async function needsCode() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return false;
+  const r = await fetch('/api/admin/me', { headers: { Authorization: 'Bearer ' + session.access_token } });
+  if (r.status !== 401) return false;
+  const j = await r.json().catch(() => ({}));
+  return !!j.mfa;
+}
+// After the password: ask for the code (or set it up the first time) if this person needs two-step.
+async function gate(email) {
+  if (CFG.mfa && await needsCode()) {
+    const { data: lvl, error } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (error) { showStep('login'); return loginErr(error.message); }
+    if (lvl.currentLevel !== 'aal2') {
+      const { data: f } = await sb.auth.mfa.listFactors();
+      const ready = ((f && f.totp) || []).filter(x => x.status === 'verified');
+      if (ready.length) { CODE_FACTOR = ready[0].id; $('mfa-code').value = ''; stepErr('code-error', ''); return showStep('code'); }
+      return startEnroll(f);
+    }
+  }
+  enter(email);
+}
+async function startEnroll(f) {
+  showStep('enroll'); stepErr('enroll-error', ''); $('enroll-code').value = '';
+  for (const x of ((f && f.all) || [])) if (x.status === 'unverified') await sb.auth.mfa.unenroll({ factorId: x.id });   // a set-up started earlier and not finished
+  const { data, error } = await sb.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Giving admin ' + Date.now() });
+  if (error) return stepErr('enroll-error', error.message);
+  ENROLL_FACTOR = data.id; $('enroll-qr').src = data.totp.qr_code; $('enroll-secret').textContent = data.totp.secret;
+}
+async function verifyCode(factorId, inputId, step) {
+  const code = $(inputId).value.replace(/\D/g, '');
+  const errId = step + '-error';
+  if (code.length !== 6) return stepErr(errId, 'Type the 6 digits the app shows.');
+  const btn = $(step === 'enroll' ? 'enroll-btn' : 'mfa-btn'); btn.disabled = true;
+  const { error } = await sb.auth.mfa.challengeAndVerify({ factorId, code });
+  btn.disabled = false;
+  if (error) return stepErr(errId, 'That code did not work. Codes change every 30 seconds: try the newest one.');
+  const { data: { session } } = await sb.auth.getSession();
+  enter(session.user.email);
+}
+async function savePassword() {
+  const a = $('new-pw').value, b = $('new-pw2').value;
+  if (a.length < 12) return stepErr('pw-error', 'Use at least 12 characters.');
+  if (a !== b) return stepErr('pw-error', 'The two passwords do not match.');
+  const btn = $('new-pw-btn'); btn.disabled = true; stepErr('pw-error', '');
+  const { error } = await sb.auth.updateUser({ password: a });
+  btn.disabled = false;
+  if (error) return stepErr('pw-error', error.message);
+  $('new-pw').value = $('new-pw2').value = '';
+  const { data: { session } } = await sb.auth.getSession();
+  toast('Password saved');
+  gate(session.user.email);
+}
+// Owner vs Staff: hide what Staff cannot use (the server refuses it anyway).
+const OWNER_TABS = ['form', 're', 'team'];
+function applyRole(role) {
+  ROLE = role;
+  const owner = role === 'owner';
+  document.querySelectorAll('.side-nav .tab').forEach(t => { if (OWNER_TABS.includes(t.dataset.tab)) t.hidden = !owner; });
+  $('nav-sky').hidden = $('nav-parents').hidden = !owner;
+  $('dd-save').hidden = !owner;   // constituent edits are Owner-only
+  $('nav-email').textContent = $('nav-email').textContent.split(' · ')[0] + (owner ? '' : ' · Staff');
+  const active = document.querySelector('.side-nav .tab.active');
+  if (!owner && active && OWNER_TABS.includes(active.dataset.tab)) document.querySelector('.tab[data-tab="gifts"]').click();
 }
 function enter(email) {
+  if (PW_AFTER) { PW_AFTER = false; return showStep('pw'); }   // reset link for someone with two-step: code first, then the new password
   $('login-screen').style.display = 'none'; $('app').style.display = 'block'; $('nav-email').textContent = email;
+  api('GET', '/api/admin/me').then(me => applyRole(me.role)).catch(() => {});
   showMode(); loadChallenges(); loadSettings(); loadGifts(); loadAudiences(); restoreDonor(); checkOffAlert();
   if (!offAlertTimer) offAlertTimer = setInterval(checkOffAlert, 5 * 60 * 1000);
   setTimeout(() => { const t = document.querySelector('.tab[data-tab="' + location.hash.replace(/[^a-z]/g, '') + '"]'); if (t && !t.classList.contains('active')) t.click(); }, 0);   // reopen the tab named in the address (set when a tab is clicked)
@@ -1187,8 +1353,74 @@ document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
   if (b.dataset.tab === 're') { pollQt(); pollSync(); pollMc(); pollOff(); plTile(); }
   if (b.dataset.tab === 'challenges') loadChallenges();
   if (b.dataset.tab === 'audiences') queuePreview();
+  if (b.dataset.tab === 'team') loadTeam();
   try { history.replaceState(null, '', '#' + b.dataset.tab); } catch {}   // a browser refresh then stays on this tab
 });
+
+// ── Team (Owners only): who can sign in, add/remove Staff, activity log ──
+const tmWhen = iso => iso ? new Date(iso).toLocaleString('en-US', { timeZone: ET, month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+function tmMsg(html, bad) { $('tm-msg').innerHTML = html ? `<div class="lg-alert${bad ? ' bad' : ''}">${html}</div>` : ''; }
+async function loadTeam() {
+  let t;
+  try { t = await api('GET', '/api/admin/team'); }
+  catch (e) { $('tm-list').innerHTML = `<div class="lg-alert bad">${esc(e.message)}</div>`; return; }
+  $('tm-email').placeholder = 'name@' + t.domain;
+  const rows = t.members.map(m => {
+    const current = !m.removed_at;
+    const signin = !current ? `<span class="tg-dim">Removed ${esc(tmWhen(m.removed_at))}${m.removed_by ? ' by ' + esc(m.removed_by) : ''}</span>`
+      : !m.has_login ? '<span class="st-bad">No login yet</span>'
+      : m.locked ? '<span class="st-bad">Login locked</span>'
+      : !m.last_sign_in_at ? '<span class="st-wait">Invited, not signed in yet</span>'
+      : 'Last signed in ' + esc(tmWhen(m.last_sign_in_at));
+    const two = !current ? '' : m.two_step ? '<span class="st-done">Set up</span>' : m.two_step_needed ? '<span class="st-wait">Not set up yet</span>' : '<span class="tg-dim">Off</span>';
+    const role = m.role === 'owner' ? 'Owner' + (m.source === 'render' ? '<span class="sm tg-dim">set on Render</span>' : '') : 'Staff';
+    const added = m.added_at ? `<span class="sm tg-dim">Added ${esc(tmWhen(m.added_at))}${m.added_by ? ' by ' + esc(m.added_by) : ''}</span>` : '';
+    const act = m.source === 'team' && current
+      ? `<button class="lg-link" data-link="${esc(m.email)}">Send new link</button>&nbsp;&nbsp;&nbsp;<button class="lg-link bad" data-rm="${esc(m.email)}">Remove</button>` : '';
+    return `<tr class="${current ? '' : 'dim'}"><td>${esc(m.email)}${added}</td><td>${role}</td><td>${signin}</td><td>${two}</td><td class="r" style="white-space:nowrap">${act}</td></tr>`;
+  });
+  $('tm-list').innerHTML = `<table class="lg"><thead><tr><th>Person</th><th>Role</th><th>Sign-in</th><th>Two-step</th><th></th></tr></thead><tbody>${rows.join('')}</tbody></table>`;
+  $('tm-list').querySelectorAll('[data-rm]').forEach(b => b.onclick = async () => {
+    const em = b.dataset.rm;
+    if (!confirm(`Remove ${em}?\n\nThey are signed out of the admin at once and their login is locked. You can add them again later.`)) return;
+    b.disabled = true;
+    try { const r = await api('DELETE', '/api/admin/team/' + encodeURIComponent(em)); toast(r.locked ? 'Removed. Their login is locked.' : 'Removed (their login could not be locked, but they are refused).'); }
+    catch (e) { toast(e.message, true); }
+    loadTeam();
+  });
+  $('tm-list').querySelectorAll('[data-link]').forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { await api('POST', '/api/admin/team/' + encodeURIComponent(b.dataset.link) + '/link'); toast('New link sent to ' + b.dataset.link); }
+    catch (e) { toast(e.message, true); }
+    b.disabled = false;
+  });
+  loadActivity();
+}
+async function loadActivity() {
+  let r;
+  try { r = await api('GET', '/api/admin/activity?limit=200'); }
+  catch (e) { $('tm-log').innerHTML = `<div class="lg-alert bad">${esc(e.message)}</div>`; return; }
+  if (r.needsSql) { $('tm-log').innerHTML = '<div class="lg-alert bad">Run sql/gd-36-admin-team.sql in Supabase to start the activity log.</div>'; return; }
+  if (!r.rows.length) { $('tm-log').innerHTML = '<p class="hint" style="padding:14px 0">Nothing yet.</p>'; return; }
+  const res = s => s == null ? '' : s < 400 ? '' : s === 403 ? '<span class="st-bad">Refused</span>' : '<span class="st-bad">Failed</span>';
+  $('tm-log').innerHTML = `<table class="lg"><thead><tr><th>When</th><th>Who</th><th>What</th><th></th></tr></thead><tbody>${r.rows.map(a =>
+    `<tr><td style="white-space:nowrap">${esc(tmWhen(a.at))}</td><td>${esc(a.email || '')}${a.role === 'staff' ? '<span class="sm tg-dim">Staff</span>' : ''}</td><td>${esc(a.action)}${a.detail ? `<span class="sm tg-dim">${esc(a.detail)}</span>` : ''}</td><td>${res(a.status)}</td></tr>`).join('')}</tbody></table>`;
+}
+$('tm-refresh').onclick = loadTeam;
+$('tm-add').onclick = async () => {
+  const email = $('tm-email').value.trim();
+  if (!email) return $('tm-email').focus();
+  const b = $('tm-add'); b.disabled = true; tmMsg('');
+  try {
+    const r = await api('POST', '/api/admin/team', { email });
+    $('tm-email').value = '';
+    if (r.emailed) tmMsg(`Added <b>${esc(email)}</b> as Staff and sent them an email with a link to set a password. If it doesn't arrive in a few minutes, check the address and click "Send new link".`);
+    else tmMsg(`Added <b>${esc(email)}</b> as Staff, but the invite email could not be sent (${esc(r.note || 'unknown error')}). Use "Send new link" to try again.`, true);
+  } catch (e) { tmMsg(esc(e.message), true); }
+  b.disabled = false;
+  loadTeam();
+};
+$('tm-email').addEventListener('keydown', e => { if (e.key === 'Enter') $('tm-add').click(); });
 // Gifts tab: reload just the gifts (and the link-tag and Raiser's Edge summaries) without leaving the page.
 $('g-refresh').onclick = async () => {
   const b = $('g-refresh'); b.disabled = true; b.textContent = 'Refreshing…';
@@ -1983,7 +2215,7 @@ function sendPreview(open) {
   if (!frameReady) { try { frameReady = f.contentDocument.readyState === 'complete' && typeof f.contentWindow.applyDemo === 'function'; } catch {} }   // frame may have loaded before the ready message
   if (!frameReady || !f.contentWindow) return;
   f.contentWindow.postMessage({ gd: 'demo', persona: readPersona(), audiences: previewAudiences(), ask: { on: $('s-ask-on').checked, steps: $('s-ask-steps').value || 2 }, open: !!open }, location.origin);
-  $('p-link').href = donor ? '/' + donor.token : '/preview';
+  $('p-link').href = donor && donor.token ? '/' + donor.token : '/preview';
 }
 function queuePreview() { clearTimeout(sendTimer); sendTimer = setTimeout(() => sendPreview(false), 120); }
 $('aud-frame').addEventListener('load', () => { frameReady = true; sendPreview(false); });
@@ -2127,7 +2359,9 @@ function openDonor(d) {
   $('dd-first').value = d.first_name || ''; $('dd-year').value = d.class_year ?? ''; $('dd-ly').value = d.ly ?? ''; $('dd-a').value = d.ask_a ?? ''; $('dd-b').value = d.ask_b ?? '';
   $('dd-grades').innerHTML = GRADES.map(g => `<label><input type="checkbox" value="${g}" ${d.grades.includes(g) ? 'checked' : ''}> ${g}</label>`).join('');
   $('dd-tags').innerHTML = TAGS.map(t => `<label class="${t.hidden ? 'hidden-tag' : ''}"><input type="checkbox" value="${t.key}" ${d.tags.includes(t.key) ? 'checked' : ''}> ${esc(t.label)}</label>`).join('');
-  $('dd-link').href = location.origin + '/' + d.token; $('dd-link').textContent = location.origin + '/' + d.token; $('dd-re').href = reLink(d);
+  $('dd-link-row').hidden = $('dd-copy').hidden = !d.token;   // Staff do not get personal links
+  if (d.token) { $('dd-link').href = location.origin + '/' + d.token; $('dd-link').textContent = location.origin + '/' + d.token; }
+  $('dd-re').href = reLink(d);
   ddlg.showModal();
 }
 $('ddlg-x').onclick = $('dd-cancel').onclick = () => ddlg.close();

@@ -59,9 +59,7 @@
 
 <div id="login">
   <h2>Sign in</h2>
-  <input id="em" type="email" placeholder="name@trinityschoolnyc.org" autocomplete="username">
-  <input id="pw" type="password" placeholder="Password" autocomplete="current-password">
-  <button id="go">Sign in</button>
+  <p>Sign in on the <a href="/admin-giving-days.html">main admin page</a> (password and 6-digit code), then come back and reload this page.</p>
   <p id="lerr" class="err" style="margin-top:10px"></p>
 </div>
 
@@ -123,19 +121,16 @@ async function init() {
   if (cfg.error) { $('login').style.display = 'block'; $('lerr').textContent = cfg.error; return; }
   sb = supabase.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);   // same login as the other admin pages
   sb.auth.onAuthStateChange((_e, s) => { if (s) token = s.access_token; });
-  const { data: { session } } = await sb.auth.getSession();
-  if (session) start(session); else $('login').style.display = 'block';
-  $('go').onclick = login;
-  $('pw').addEventListener('keydown', e => { if (e.key === 'Enter') login(); });
   $('days').onchange = load;
   $('refresh').onclick = load;
-}
-
-async function login() {
-  $('lerr').textContent = '';
-  const { data, error } = await sb.auth.signInWithPassword({ email: $('em').value.trim(), password: $('pw').value });
-  if (error) { $('lerr').textContent = error.message; return; }
-  start(data.session);
+  // Signing in (with the two-step code) happens on the main admin page; this page reuses that session.
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { $('login').style.display = 'block'; return; }
+  if (cfg.mfa) {
+    const { data: lvl } = await sb.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (!lvl || lvl.currentLevel !== 'aal2') { $('login').style.display = 'block'; return; }
+  }
+  start(session);
 }
 
 function start(session) {
