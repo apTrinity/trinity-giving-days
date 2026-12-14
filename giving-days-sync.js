@@ -64,6 +64,10 @@ const ALIASES = {
   giving_p2:     tfCash(3),
   giving_p3:     tfCash(4),
   last_gift_date: ['lastgiftdate'],   // which half of last year a LYBUNT gave in (July-Dec or Jan-Jun)
+  // Lifetime giving, three ways (read by other tools such as Returned Mail through /api/tools/giving; sql/gd-37-lifetime-giving.sql)
+  lifetime_af:         ['lifetimeafgiving', 'lifetimeaf'],
+  lifetime_restricted: ['lifetimerestricted', 'lifetimerestrictedgiving'],
+  lifetime_events:     ['lifetimeeventtickets', 'lifetimeevents'],
   deceased:      ['deceased', 'isdeceased'],
   no_solicit:    ['donotsolicit', 'nosolicit'],
 };
@@ -71,7 +75,7 @@ const ROLE_LABEL = {
   re_id: 'RE ID (person)', import_id: 'Import ID (person)', spouse_import_id: 'Spouse Import ID', first: 'First name', nick: 'Preferred name', last: 'Last name', gender: 'Gender', email: 'Email', email2: 'Email 2 (spouse, parents only)',
   class_year: 'Class year (alumni)', spouse_re_id: 'Spouse RE ID', spouse_first: 'Spouse first name', spouse_nick: 'Spouse preferred name', spouse_last: 'Spouse last name',
   ly_gift: 'Last year\'s gift', ask_a: 'Ask A', ask_b: 'Ask B', current_parent: 'Current Parent flag', alumni_flag: 'Alumni flag', faculty: 'Faculty/Staff flag',
-  grandparent: 'Grandparent flag', parent_of_alumni: 'Parent of Alumni / Withdrawn Parent code', appeal_code: 'Appeal Code (NEW FAMILY = new family)', addressee: 'Addressee (household)', salutation: 'Salutation (household)', alumni_addressee: 'Alumni addressee', alumni_salutation: 'Alumni salutation', primary_code: 'Primary Constituent Code', giving_ytd: 'This year\'s giving (26-27)', giving_ly: 'Last year\'s Trinity Fund cash total (25-26)', giving_p1: 'Trinity Fund cash total, 2 years back (24-25)', giving_p2: 'Trinity Fund cash total, 3 years back (23-24)', giving_p3: 'Trinity Fund cash total, 4 years back (22-23)', last_gift_date: 'Last gift date', deceased: 'Deceased', no_solicit: 'Do not solicit', student_classes: 'Student class years (for grades)',
+  grandparent: 'Grandparent flag', parent_of_alumni: 'Parent of Alumni / Withdrawn Parent code', appeal_code: 'Appeal Code (NEW FAMILY = new family)', addressee: 'Addressee (household)', salutation: 'Salutation (household)', alumni_addressee: 'Alumni addressee', alumni_salutation: 'Alumni salutation', primary_code: 'Primary Constituent Code', giving_ytd: 'This year\'s giving (26-27)', giving_ly: 'Last year\'s Trinity Fund cash total (25-26)', giving_p1: 'Trinity Fund cash total, 2 years back (24-25)', giving_p2: 'Trinity Fund cash total, 3 years back (23-24)', giving_p3: 'Trinity Fund cash total, 4 years back (22-23)', last_gift_date: 'Last gift date', lifetime_af: 'Lifetime AF giving', lifetime_restricted: 'Lifetime restricted giving', lifetime_events: 'Lifetime event tickets', deceased: 'Deceased', no_solicit: 'Do not solicit', student_classes: 'Student class years (for grades)',
 };
 
 function mapHeaders(headers) {
@@ -166,6 +170,7 @@ function toPeople(rows, roles) {
     if (roles.giving_ly) hh.giving_fy_last = money(g(r, 'giving_ly')) || 0;
     if (roles.giving_p1 && roles.giving_p2 && roles.giving_p3) hh.giving_fy_prior = ['giving_p1', 'giving_p2', 'giving_p3'].reduce((t, k) => t + (money(g(r, k)) || 0), 0);
     if (roles.last_gift_date) hh.last_gift_date = dateOnly(g(r, 'last_gift_date'));
+    for (const f of ['lifetime_af', 'lifetime_restricted', 'lifetime_events']) if (roles[f]) hh[f] = money(g(r, f)) || 0;
     const email = (text(g(r, 'email')) || '').toLowerCase() || null;
     const names = { addressee: text(g(r, 'addressee')), salutation: text(g(r, 'salutation')), household_re_id: id, appeal_code: text(g(r, 'appeal_code')) };
     const person = { re_id: id, import_id: roles.import_id ? (text(g(r, 'import_id')) || null) : undefined, first_name: first, last_name: last, email, class_year: cy, grades, import_tags: [...own].sort(), ...hh, ...names,
@@ -204,7 +209,8 @@ function toPeople(rows, roles) {
   return { people: [...people.values()], issues, examples, unknownTags: [], codes: [...codes.entries()].sort((a, b) => b[1].n - a[1].n).slice(0, 20).map(([code, c]) => ({ code: code || '(blank)', ...c })) };
 }
 
-const FIELDS = ['import_id', 'first_name', 'last_name', 'email', 'class_year', 'ly_gift', 'ask_a', 'ask_b', 'giving_ytd', 'grades', 'import_tags', 'addressee', 'salutation', 'alumni_addressee', 'alumni_salutation', 'household_re_id', 'appeal_code', 'giving_fy_last', 'giving_fy_prior', 'last_gift_date'];
+const FIELDS = ['import_id', 'first_name', 'last_name', 'email', 'class_year', 'ly_gift', 'ask_a', 'ask_b', 'giving_ytd', 'grades', 'import_tags', 'addressee', 'salutation', 'alumni_addressee', 'alumni_salutation', 'household_re_id', 'appeal_code', 'giving_fy_last', 'giving_fy_prior', 'last_gift_date',
+  'lifetime_af', 'lifetime_restricted', 'lifetime_events'];
 // A field is only touched when the query still has the column(s) it comes from. Without this, deleting a column from the RE query
 // would blank that field for everyone on the next sync.
 const FIELD_ROLES = {
@@ -213,6 +219,7 @@ const FIELD_ROLES = {
   giving_ytd: ['giving_ytd'], grades: ['student_classes'], import_tags: ['current_parent', 'alumni_flag'], addressee: ['addressee'], salutation: ['salutation'],
   alumni_addressee: ['alumni_addressee'], alumni_salutation: ['alumni_salutation'], appeal_code: ['appeal_code'],
   giving_fy_last: ['giving_ly'], giving_fy_prior: ['giving_p1', 'giving_p2', 'giving_p3'], last_gift_date: ['last_gift_date'],
+  lifetime_af: ['lifetime_af'], lifetime_restricted: ['lifetime_restricted'], lifetime_events: ['lifetime_events'],
 };
 const fieldInQuery = (f, roles) => !FIELD_ROLES[f] || FIELD_ROLES[f].some(r => roles[r] && (!Array.isArray(roles[r]) || roles[r].length));
 // Safety: a sync that would hide more than this share of the active list (min 25 people) stops and asks a person to look.
@@ -221,6 +228,8 @@ const BASE_COLS = 'id, re_id, first_name, last_name, email, class_year, ly_gift,
 const NEW_COLS = ', giving_ytd, addressee, salutation, alumni_addressee, alumni_salutation, household_re_id, appeal_code';
 const IMPORT_COLS = ', import_id';   // sql/gd-22-import-id.sql
 const GIVING_COLS = ', giving_fy_last, giving_fy_prior, last_gift_date';   // sql/gd-20-giving-history.sql
+const LIFETIME_COLS = ', lifetime_af, lifetime_restricted, lifetime_events';   // sql/gd-37-lifetime-giving.sql
+const LIFETIME_FIELDS = ['lifetime_af', 'lifetime_restricted', 'lifetime_events'];
 const same = (a, b) => (Array.isArray(a) || Array.isArray(b)) ? JSON.stringify([...(a || [])].sort()) === JSON.stringify([...(b || [])].sort())
   : (a == null && b == null) || (a != null && b != null && String(a) === String(b)) || (typeof a === 'number' && Number(b) === a);
 
@@ -259,7 +268,9 @@ module.exports = function mountGivingDaysSync(app, { supabase, requireAdmin, sky
       let have, givingTable = true;
       // The import_id column (sql/gd-22) may not exist yet either: then the sync carries on without it.
       const importTable = !(await supabase.from('gd_donors').select('import_id').limit(1)).error;
-      const IMP = importTable ? IMPORT_COLS : '';
+      // The lifetime columns (sql/gd-37) may not exist yet either: then the sync carries on without them.
+      const lifetimeTable = !(await supabase.from('gd_donors').select('lifetime_af').limit(1)).error;
+      const IMP = (importTable ? IMPORT_COLS : '') + (lifetimeTable ? LIFETIME_COLS : '');
       try { have = await fetchAll(() => supabase.from('gd_donors').select(BASE_COLS + NEW_COLS + GIVING_COLS + IMP).order('id')); }
       catch (e) {
         if (!(e && e.code === '42703')) throw e;
@@ -319,6 +330,7 @@ module.exports = function mountGivingDaysSync(app, { supabase, requireAdmin, sky
           const r = { token: fresh(), re_id: p.re_id, first_name: p.first_name, last_name: p.last_name, email: p.email, class_year: p.class_year, ly_gift: p.ly_gift, ask_a: p.ask_a, ask_b: p.ask_b, giving_ytd: p.giving_ytd, addressee: p.addressee, salutation: p.salutation, alumni_addressee: p.alumni_addressee, alumni_salutation: p.alumni_salutation, household_re_id: p.household_re_id, appeal_code: p.appeal_code, active: true, synced_at: now };
           if (importTable && p.import_id) r.import_id = p.import_id;
           if (givingTable) for (const f of ['giving_fy_last', 'giving_fy_prior', 'last_gift_date']) if (p[f] !== undefined) r[f] = p[f];
+          if (lifetimeTable) for (const f of LIFETIME_FIELDS) if (p[f] !== undefined) r[f] = p[f];
           if (p.grades !== undefined) r.grades = p.grades;
           if (p.import_tags !== undefined) r.import_tags = p.import_tags;
           return r;

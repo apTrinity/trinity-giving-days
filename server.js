@@ -2674,6 +2674,8 @@ async function requireAdmin(req, res, next) {
 adminAccess.mount(app, requireAdmin);   // /api/admin/me, /team, /activity
 
 // SKY API usage log: GET /api/admin/sky-usage, read by public/admin-sky-usage.html
+// Read-only giving lookups for other tools (Returned Mail): POST /api/tools/giving (tools-api.js)
+try { require('./tools-api')(app, { supabase }); } catch (e) { console.error('[tools-api] not mounted:', e.message); }
 try { skyUsage.mount(app, { supabase, requireAdmin, backgroundAllowed }); }
 catch (err) { console.error('SKY usage log failed to load:', err.message); }
 
