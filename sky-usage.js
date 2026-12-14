@@ -129,6 +129,37 @@ async function prune() {
   } catch (e) { warn('could not prune old rows: ' + e.message); }
 }
 
+// Checks and shapes the rows another tool sends to /api/sky-usage/ingest.
+// Body: { app: 'returned-mail', label: 'Returned Mail', rows: [{ at, source, method, url, status, ms }] }, at most 300 rows.
+// Only api.sky.blackbaud.com URLs are kept; the label goes in front of each source so the report shows which tool it was.
+const INGEST_MAX = 300;
+function ingestRows(body) {
+  const b = body || {};
+  const appName = String(b.app || '');
+  if (!/^[a-z0-9][a-z0-9-]{1,39}$/.test(appName)) throw new Error('app must be a short lowercase name, e.g. returned-mail.');
+  const label = String(b.label || appName).replace(/[^\w .&()'-]/g, '').trim().slice(0, 40) || appName;
+  if (!Array.isArray(b.rows)) throw new Error('rows must be a list.');
+  if (b.rows.length > INGEST_MAX) throw new Error('At most ' + INGEST_MAX + ' rows at a time.');
+  const now = Date.now();
+  return b.rows.map(r => {
+    r = r || {};
+    let u; try { u = new URL(String(r.url || '')); } catch (e) { return null; }
+    if (u.protocol !== 'https:' || !/(^|\.)api\.sky\.blackbaud\.com$/i.test(u.hostname)) return null;
+    const method = String(r.method || 'GET').toUpperCase();
+    if (!/^(GET|POST|PUT|PATCH|DELETE)$/.test(method)) return null;
+    let at = Date.parse(r.at);
+    if (!(at > now - 7 * 86400000 && at < now + 5 * 60000)) at = now;   // missing, odd or old times count as now
+    const status = Number.isInteger(r.status) && r.status >= 100 && r.status <= 599 ? r.status : null;
+    const ms = Number.isFinite(r.ms) ? Math.max(0, Math.min(600000, Math.round(r.ms))) : null;
+    const source = String(r.source || 'unlabeled').replace(/[^\w .:/&()'-]/g, '').trim().slice(0, 60) || 'unlabeled';
+    return {
+      at: new Date(at).toISOString(), app: appName, source: label + ': ' + source, caller: null,
+      method, endpoint: normalizePath(u.pathname), api: /^\/payments\//.test(u.pathname) ? 'payments' : 'standard',
+      status, ms, instance: 'apps-script',
+    };
+  }).filter(Boolean);
+}
+
 // Express middleware: label every web request by its route. Mount after express.json().
 function requestLabeler(req, res, next) {
   als.run({ source: 'web: ' + req.method + ' ' + normalizePath(req.path) }, next);
@@ -140,6 +171,23 @@ function mount(app, { supabase: sb, requireAdmin, backgroundAllowed }) {
   setInterval(flush, FLUSH_MS).unref();
   if (backgroundAllowed()) { setTimeout(prune, 5 * 60 * 1000).unref(); setInterval(prune, 24 * 3600 * 1000).unref(); }
   // Up to 15 seconds of rows still in memory are lost when a deploy replaces this copy; that is fine for a usage log.
+
+  // Other tools that call SKY with their own sign-in (Google Apps Script tools such as Returned Mail) send their calls here,
+  // so this one report covers every tool. Needs SKY_USAGE_INGEST_KEY on Render; the tool sends the same key in X-Usage-Key.
+  app.post('/api/sky-usage/ingest', async (req, res) => {
+    const want = String(process.env.SKY_USAGE_INGEST_KEY || '');
+    const got = String(req.get('x-usage-key') || '');
+    if (want.length < 24) return res.status(503).json({ error: 'Usage ingest is not set up.' });
+    const a = Buffer.from(got), b = Buffer.from(want);
+    if (a.length !== b.length || !require('node:crypto').timingSafeEqual(a, b)) return res.status(401).json({ error: 'Not allowed.' });
+    if (disabled || !supabase) return res.status(503).json({ error: 'Call logging is off.' });
+    let rows;
+    try { rows = ingestRows(req.body); } catch (e) { return res.status(400).json({ error: e.message }); }
+    if (!rows.length) return res.json({ saved: 0 });
+    const { error } = await supabase.from('sky_call_log').insert(rows);
+    if (error) { warn('could not save ingested calls: ' + error.message); return res.status(500).json({ error: 'Could not save.' }); }
+    res.json({ saved: rows.length });
+  });
 
   app.get('/api/admin/sky-usage', requireAdmin, async (req, res) => {
     // ?hours=N gives an hourly chart over the last N hours (the tables then cover the same whole days); otherwise ?days=N, daily.
@@ -160,4 +208,4 @@ function mount(app, { supabase: sb, requireAdmin, backgroundAllowed }) {
   });
 }
 
-module.exports = { withSource, callerOf, track, requestLabeler, mount, flush, _test: { normalizePath } };
+module.exports = { withSource, callerOf, track, requestLabeler, mount, flush, _test: { normalizePath, ingestRows } };
