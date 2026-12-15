@@ -65,9 +65,9 @@ const ALIASES = {
   giving_p3:     tfCash(4),
   last_gift_date: ['lastgiftdate'],   // which half of last year a LYBUNT gave in (July-Dec or Jan-Jun)
   // Lifetime giving, three ways (read by other tools such as Returned Mail through /api/tools/giving; sql/gd-37-lifetime-giving.sql)
-  lifetime_af:         ['lifetimeafgiving', 'lifetimeaf'],
-  lifetime_restricted: ['lifetimerestricted', 'lifetimerestrictedgiving'],
-  lifetime_events:     ['lifetimeeventtickets', 'lifetimeevents'],
+  lifetime_af:         ['lifetimeafgiving', 'lifetimeaf', 'totallifetimeafgiving', 'totallifetimeaf'],
+  lifetime_restricted: ['lifetimerestricted', 'lifetimerestrictedgiving', 'totallifetimerestricted', 'totallifetimerestrictedgiving'],
+  lifetime_events:     ['lifetimeeventtickets', 'lifetimeevents', 'totallifetimeeventtickets', 'totallifetimeevents'],
   deceased:      ['deceased', 'isdeceased'],
   no_solicit:    ['donotsolicit', 'nosolicit'],
 };
