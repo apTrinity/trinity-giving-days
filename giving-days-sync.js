@@ -67,7 +67,7 @@ const ALIASES = {
   // Lifetime giving, three ways (read by other tools such as Returned Mail through /api/tools/giving; sql/gd-37-lifetime-giving.sql)
   lifetime_af:         ['lifetimeafgiving', 'lifetimeaf', 'totallifetimeafgiving', 'totallifetimeaf'],
   lifetime_restricted: ['lifetimerestricted', 'lifetimerestrictedgiving', 'totallifetimerestricted', 'totallifetimerestrictedgiving'],
-  lifetime_events:     ['lifetimeeventtickets', 'lifetimeevents', 'totallifetimeeventtickets', 'totallifetimeevents'],
+  lifetime_events:     ['lifetimeeventtickets', 'lifetimeevents', 'totallifetimeeventtickets', 'totallifetimeevents', 'lifetimetickets', 'totallifetimetickets'],
   deceased:      ['deceased', 'isdeceased'],
   no_solicit:    ['donotsolicit', 'nosolicit'],
 };
